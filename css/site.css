@@ -731,7 +731,7 @@ html:lang(en) .hero h1 {
 @media (width > 72rem) {
   .article-page:has(.article-toc) :is(.article-heading, .reading) {
     position: relative;
-    inset-inline-start: 1.25rem;
+    inset-inline-start: 2rem;
   }
 }
 
