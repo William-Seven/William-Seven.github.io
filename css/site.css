@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --paper: #f5f7fa;
   --surface: #fff;
+  --reading-panel: #f5f7fa;
   --ink: #1a293d;
   --muted: #506075;
   --line: #d8e0ea;
@@ -21,7 +21,7 @@
 html { scroll-padding-top: 1rem; }
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--surface);
   color: var(--ink);
   font-family: var(--sans);
   font-size: 1rem;
@@ -458,7 +458,7 @@ html:lang(en) .hero h1 {
   height: 8px;
   border: 2px solid var(--nus-blue);
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--surface);
 }
 .about-details li p:first-child { margin-bottom: .28rem; }
 .about-details li small {
@@ -475,7 +475,7 @@ html:lang(en) .hero h1 {
   padding: clamp(1.25rem, 4vw, 3.1rem);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--tint);
+  background: var(--reading-panel);
 }
 .article-heading h1 { font-size: clamp(1.65rem, 4.1vw, 2.6rem); }
 .article-meta { margin-top: .9rem; }
@@ -488,7 +488,7 @@ html:lang(en) .hero h1 {
   top: 1rem;
   grid-area: 1 / 2;
   align-self: start;
-  background: var(--surface);
+  background: var(--reading-panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: .85rem 1rem;
@@ -538,7 +538,7 @@ html:lang(en) .hero h1 {
 .prose :is(figure.highlight, pre, .katex-display) { max-width: 100%; overflow-x: auto; }
 .prose :is(figure.highlight, pre) {
   margin: 1.2rem 0;
-  background: #edf1f6;
+  background: var(--reading-panel);
   border: 1px solid var(--line);
   border-radius: .55rem;
 }
