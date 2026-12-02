@@ -557,8 +557,42 @@ html:lang(en) .hero h1 {
 .article-toc a:hover { color: var(--accent); text-decoration: underline; }
 .article-toc a:focus-visible { outline-offset: -2px; }
 .prose { font-size: clamp(1rem, 1.5vw, 1.075rem); line-height: 1.9; overflow-wrap: anywhere; }
-.plain-note { white-space: pre-wrap; }
+.plain-note {
+  --note-blue: #dcecfb;
+  --note-gray: #eef0f2;
+  --note-red: #fbe6e8;
+  --note-green: #e0f4ed;
+  --note-cyan: #d9f3f4;
+  --note-pink: #fbe2f1;
+  --note-pink-border: #ed9cc8;
+  white-space: pre-wrap;
+}
+:root[data-theme="dark"] .plain-note {
+  --note-blue: #20364e;
+  --note-gray: #283442;
+  --note-red: #432b33;
+  --note-green: #203c35;
+  --note-cyan: #203d45;
+  --note-pink: #402d44;
+  --note-pink-border: #8d5b84;
+}
+.note-highlight {
+  padding: .6rem .9rem;
+  border-radius: .45rem;
+  background: var(--note-gray);
+}
+.note-highlight-bold { font-weight: 700; }
+.note-highlight[data-tone="blue"] { background: var(--note-blue); }
+.note-highlight[data-tone="red"] { background: var(--note-red); }
+.note-highlight[data-tone="green"] { background: var(--note-green); }
+.note-highlight[data-tone="cyan"] { background: var(--note-cyan); }
+.note-highlight[data-tone="pink"] {
+  background: var(--note-pink);
+  box-shadow: inset 0 0 0 1px var(--note-pink-border);
+  text-align: center;
+}
 .plain-note pre { tab-size: 4; }
+.plain-note .katex-display { margin-block: .4em; }
 .prose > :first-child { margin-top: 0; }
 .prose :is(h1, h2, h3, h4, h5, h6) { line-height: 1.45; margin: 1.9em 0 .65em; }
 .prose h2 { font-size: clamp(1.2rem, 2.45vw, 1.5rem); }
@@ -581,6 +615,8 @@ html:lang(en) .hero h1 {
 .prose :is(code, pre) { font: .9rem / 1.55 var(--mono); }
 .prose :not(pre) > code { background: var(--code-inline); border-radius: 3px; padding: .11em .25em; }
 .prose :is(figure.highlight, pre, .katex-display) { max-width: 100%; overflow-x: auto; }
+.prose .katex-display { overflow-y: hidden; padding-block: .55em; }
+.prose .katex-display > .katex { width: max-content; min-width: 100%; }
 .prose :is(figure.highlight, pre) {
   margin: 1.2rem 0;
   background: var(--reading-panel);
