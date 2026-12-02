@@ -4,7 +4,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
   <title>用 Hugging Face CLI 在服务器下载模型和数据集 · WilliamZH</title>
   <link rel="canonical" href="https://william-seven.github.io/2024/08/28/%E4%BD%BF%E7%94%A8huggingface-cli%E4%B8%8B%E8%BD%BD%E6%A8%A1%E5%9E%8B%E6%88%96%E6%95%B0%E6%8D%AE%E9%9B%86%E5%88%B0%E6%9C%8D%E5%8A%A1%E5%99%A8/">
   
@@ -23,7 +24,7 @@
 <meta property="article:tag" content="命令行">
 <meta property="article:tag" content="模型工具">
 <meta name="twitter:card" content="summary">
-  <link rel="stylesheet" href="/css/site.css?v=ab04b86788c3">
+  <link rel="stylesheet" href="/css/site.css?v=eef41a39a1eb">
   
 <meta name="generator" content="Hexo 7.0.0"></head>
 <body>
@@ -41,6 +42,10 @@
         
         
       </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
     </div>
   </header>
   <main id="main" tabindex="-1">
