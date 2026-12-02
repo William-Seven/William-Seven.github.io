@@ -25,7 +25,7 @@
 <meta property="article:tag" content="智能体">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://william-seven.github.io/2026/03/07/Training-Free-GRPO/%E5%9B%BE%E7%89%871.png">
-  <link rel="stylesheet" href="/css/site.css?v=202aa5e6134e">
+  <link rel="stylesheet" href="/css/site.css?v=188fa096510f">
   
 <meta name="generator" content="Hexo 7.0.0"></head>
 <body>
@@ -67,8 +67,8 @@
   <div class="article-grid with-toc">
     
       <aside class="article-toc">
-        <details open>
-          <summary>文章目录</summary>
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
           <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%83%8C%E6%99%AF"><span class="toc-text">背景</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Training-Free-GRPO"><span class="toc-text">Training-Free GRPO</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9F%BA%E6%9C%AC%E6%B5%81%E7%A8%8B"><span class="toc-text">基本流程</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%96%B9%E6%B3%95%E5%89%8D%E6%8F%90%E4%B8%8E%E5%B1%80%E9%99%90"><span class="toc-text">方法前提与局限</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-%E6%A8%A1%E5%9E%8B%E8%83%BD%E5%8A%9B%E5%89%8D%E6%8F%90"><span class="toc-text">1 模型能力前提</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-Reward-%E4%B8%8E-Self-Reflection-%E8%B4%A8%E9%87%8F"><span class="toc-text">2 Reward 与 Self-Reflection 质量</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Agentic-Context-Engineering-ACE"><span class="toc-text">Agentic Context Engineering (ACE)</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Generator"><span class="toc-text">1 Generator</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-Reflector"><span class="toc-text">2 Reflector</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-Curator"><span class="toc-text">3 Curator</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#ACE-%E4%B8%AD%E7%9A%84%E4%B8%8A%E4%B8%8B%E6%96%87%E7%BB%93%E6%9E%84"><span class="toc-text">ACE 中的上下文结构</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%80%BB%E7%BB%93"><span class="toc-text">总结</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Training-Free-GRPO-vs-RLHF-GRPO-%E5%AF%B9%E6%AF%94"><span class="toc-text">Training-Free GRPO vs RLHF &#x2F; GRPO 对比</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%96%B9%E6%B3%95%E5%AF%B9%E6%AF%94"><span class="toc-text">方法对比</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8A%80%E6%9C%AF%E6%BC%94%E5%8C%96%E8%B7%AF%E5%BE%84"><span class="toc-text">技术演化路径</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%A0%B8%E5%BF%83%E6%80%9D%E6%83%B3%E5%B7%AE%E5%BC%82"><span class="toc-text">核心思想差异</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#RLHF-GRPO"><span class="toc-text">RLHF &#x2F; GRPO</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#Training-Free-GRPO-1"><span class="toc-text">Training-Free GRPO</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%BC%98%E5%8A%BF%E4%B8%8E%E5%B1%80%E9%99%90"><span class="toc-text">优势与局限</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BC%98%E5%8A%BF"><span class="toc-text">优势</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%B1%80%E9%99%90"><span class="toc-text">局限</span></a></li></ol></li></ol></li></ol></nav>
         </details>
       </aside>
@@ -269,6 +269,8 @@
     </div>
   </div>
 </article>
+
+<script defer src="/js/article-toc.js"></script>
 </main>
   <footer class="site-footer">
     <div class="wrap footer-inner">

@@ -26,7 +26,7 @@
 <meta property="article:tag" content="数据集与评测">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://william-seven.github.io/2024/10/28/%E8%B7%A8%E4%BB%BB%E5%8A%A1%E8%BF%81%E7%A7%BB%E4%B8%8E%E5%A4%9A%E6%A8%A1%E6%80%81%E5%AD%A6%E4%B9%A0%EF%BC%9ALLaVA-NeXT-Interleave%E7%9A%84%E5%A4%9A%E5%9B%BE%E5%83%8F%E5%9C%BA%E6%99%AF%E7%A0%94%E7%A9%B6/image1.png">
-  <link rel="stylesheet" href="/css/site.css?v=202aa5e6134e">
+  <link rel="stylesheet" href="/css/site.css?v=188fa096510f">
   
 <meta name="generator" content="Hexo 7.0.0"></head>
 <body>
@@ -68,8 +68,8 @@
   <div class="article-grid with-toc">
     
       <aside class="article-toc">
-        <details open>
-          <summary>文章目录</summary>
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
           <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%BB%E8%A6%81%E8%B4%A1%E7%8C%AE"><span class="toc-text">主要贡献</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Abstract-Introduction"><span class="toc-text">Abstract &amp; Introduction</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Related-Work"><span class="toc-text">Related Work</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Interleaved-Image-text-Training-Data"><span class="toc-text">Interleaved Image-text Training Data</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Interleaved-LMMs"><span class="toc-text">Interleaved LMMs</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Interleaved-Benchmarks"><span class="toc-text">Interleaved Benchmarks</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Interleaved-Multi-image-Tasks-Data-%E4%BA%A4%E9%94%99%E5%A4%9A%E5%9B%BE%E5%83%8F%E4%BB%BB%E5%8A%A1%E4%B8%8E%E6%95%B0%E6%8D%AE"><span class="toc-text">Interleaved Multi-image Tasks &amp; Data 交错多图像任务与数据</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Task-Overview"><span class="toc-text">Task Overview</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#M4-Instruct"><span class="toc-text">M4-Instruct</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Interleaved-Visual-Instruction-Tuning-%E4%BA%A4%E9%94%99%E8%A7%86%E8%A7%89%E6%8C%87%E4%BB%A4%E8%B0%83%E4%BC%98"><span class="toc-text">Interleaved Visual Instruction Tuning 交错视觉指令调优</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E7%BB%A7%E7%BB%AD%E8%AE%AD%E7%BB%83%E5%8D%95%E5%9B%BE%E5%83%8F%E6%A8%A1%E5%9E%8B"><span class="toc-text">继续训练单图像模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Mixed-Interleaved-data-formats-during-training"><span class="toc-text">Mixed Interleaved data formats during training</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E5%89%8D%E7%BD%AE%E6%A0%BC%E5%BC%8F-In-the-front-format"><span class="toc-text">前置格式 In-the-front format</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E4%BA%A4%E9%94%99%E6%A0%BC%E5%BC%8F-interleaved-format"><span class="toc-text">交错格式 interleaved format</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%A4%9A%E5%9C%BA%E6%99%AF%E6%95%B0%E6%8D%AE%E7%BB%84%E5%90%88"><span class="toc-text">多场景数据组合</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Experiments"><span class="toc-text">Experiments</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Settings"><span class="toc-text">Settings</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Main-Results"><span class="toc-text">Main Results</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Ablations-of-Proposed-Techniques-%E6%B6%88%E8%9E%8D%E5%AE%9E%E9%AA%8C"><span class="toc-text">Ablations of Proposed Techniques 消融实验</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Emerging-Capabilities"><span class="toc-text">Emerging Capabilities</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#Conclusion"><span class="toc-text">Conclusion</span></a></li></ol></nav>
         </details>
       </aside>
@@ -201,6 +201,8 @@
     </div>
   </div>
 </article>
+
+<script defer src="/js/article-toc.js"></script>
 </main>
   <footer class="site-footer">
     <div class="wrap footer-inner">
