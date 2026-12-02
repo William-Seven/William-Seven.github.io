@@ -531,10 +531,19 @@ html:lang(en) .hero h1 {
 }
 .prose a.headerlink:empty { display: none; }
 .reading { max-width: 46rem; min-width: 0; }
-.article-page { max-width: 46rem; }
-.article-page:has(.article-toc) { max-width: 66rem; }
+.article-page {
+  --article-width: 56rem;
+  --article-layout-width: 82rem;
+  max-width: var(--article-width);
+}
+.article-page:has(.article-toc) {
+  width: calc(100% - 2 * var(--gutter));
+  max-width: var(--article-layout-width);
+}
+.article-page .reading { max-width: var(--article-width); }
+.article-page:has(.article-toc) .article-heading { max-width: min(var(--article-width), calc(100% - 20rem)); }
 .article-heading {
-  max-width: 46rem;
+  max-width: var(--article-width);
   margin-top: clamp(1.75rem, 4vw, 3.25rem);
   padding: clamp(1.25rem, 3vw, 2rem);
   border: 1px solid var(--line);
@@ -543,14 +552,14 @@ html:lang(en) .hero h1 {
 }
 .article-heading h1 { color: var(--accent); margin-top: .65rem; font-size: clamp(1.6rem, 3.2vw, 2.25rem); line-height: 1.4; text-wrap: balance; }
 .article-meta { margin-top: 1rem; }
-.article-description { max-width: 44rem; margin-top: 1rem; color: var(--muted); }
+.article-description { margin-top: 1rem; color: var(--muted); }
 .article-grid { display: grid; gap: 2rem 3rem; padding-top: clamp(1.75rem, 4vw, 2.75rem); }
-.article-grid.with-toc { grid-template-columns: minmax(0, 46rem) minmax(0, 17rem); }
+.article-grid.with-toc { grid-template-columns: minmax(0, 1fr) 17rem; }
 .with-toc .reading { grid-area: 1 / 1; }
 .article-toc {
   position: sticky;
   top: 1.5rem;
-  transform: translateX(max(0rem, calc((100vw - 66rem) / 2 - var(--gutter))));
+  transform: translateX(max(0rem, calc((100vw - var(--article-layout-width)) / 2 - var(--gutter))));
   grid-area: 1 / 2;
   align-self: start;
   min-width: 0;
@@ -720,7 +729,8 @@ html:lang(en) .hero h1 {
 .article-neighbors span { display: block; color: var(--muted); font-size: .84rem; }
 
 @media (max-width: 72rem) {
-  .article-page:has(.article-toc) { max-width: 46rem; }
+  .article-page:has(.article-toc) { max-width: var(--article-width); }
+  .article-page:has(.article-toc) .article-heading { max-width: var(--article-width); }
   .article-grid.with-toc { grid-template-columns: minmax(0, 1fr); }
   .with-toc .reading { grid-area: auto; }
   .article-toc {
