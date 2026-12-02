@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --paper: #f8f5ee;
-  --surface: #fffefb;
+  --paper: #f5f7fa;
+  --surface: #fff;
   --ink: #1a293d;
   --muted: #506075;
   --line: #d8e0ea;
@@ -159,8 +159,8 @@ main { min-height: 65vh; }
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .57fr);
-  gap: clamp(1.75rem, 5vw, 5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, .52fr);
+  gap: clamp(1.75rem, 4.2vw, 4.5rem);
   align-items: center;
   margin-block: clamp(1.35rem, 4vw, 3.75rem) clamp(3rem, 6vw, 5.4rem);
   padding: clamp(1.5rem, 4.7vw, 4.35rem);
@@ -177,22 +177,23 @@ main { min-height: 65vh; }
 }
 .hero h1 {
   margin-left: -.05em;
-  font: bold clamp(2.5rem, 5.55vw, 5.05rem) / 1.06 var(--serif);
+  font: bold clamp(2.25rem, 4.75vw, 4.3rem) / 1.06 var(--serif);
   letter-spacing: -.045em;
   overflow-wrap: anywhere;
 }
 .hero h1 span { margin-left: .07em; color: var(--nus-orange); }
 html:lang(en) .hero h1 {
-  font-size: clamp(2.15rem, 4.7vw, 4.25rem);
+  font-size: clamp(2rem, 4.15vw, 3.75rem);
 }
 .hero-name { margin-top: .8rem; color: var(--nus-blue); font-weight: 650; }
 .hero-intro {
-  max-width: 33rem;
+  max-width: 39rem;
   margin-top: 1.45rem;
   color: var(--muted);
   font-size: clamp(1rem, 1.6vw, 1.16rem);
   line-height: 1.95;
 }
+.hero-intro .keep-together { white-space: nowrap; }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -417,29 +418,39 @@ html:lang(en) .hero h1 {
 .taxonomy-list a:hover { border-color: var(--nus-blue); }
 .taxonomy-list span { color: var(--muted); font-family: var(--mono); }
 
-.about-grid {
+.about-page { max-width: 63rem; }
+.about-lead {
   display: grid;
-  grid-template: "heading portrait" auto "bio portrait" 1fr / minmax(0, 1fr) minmax(13rem, 19rem);
-  align-items: start;
-  gap: 0 clamp(2rem, 7vw, 6rem);
-  max-width: 63rem;
+  grid-template: "heading portrait" 1fr "intro portrait" 1fr / minmax(0, 1fr) clamp(12rem, 22vw, 16rem);
+  gap: .9rem clamp(2rem, 5.5vw, 4.5rem);
+  padding-block: clamp(2rem, 5vw, 4rem) clamp(1.75rem, 4vw, 3rem);
 }
-.about-grid .page-heading { grid-area: heading; }
-.about-grid .reading { grid-area: bio; }
+.about-lead .page-heading { grid-area: heading; align-self: end; padding: 0; }
+.about-intro {
+  grid-area: intro;
+  align-self: start;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.6vw, 1.13rem);
+  line-height: 1.85;
+  text-wrap: pretty;
+}
 .about-photo {
   grid-area: portrait;
-  justify-self: start;
-  width: min(100%, 19rem);
-  margin-top: clamp(2.45rem, 6vw, 4.95rem);
+  align-self: start;
+  width: 100%;
+}
+.about-details {
+  padding-top: clamp(1.5rem, 3vw, 2.5rem);
+  border-top: 1px solid var(--line);
 }
 .about-links { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: .4rem; }
-.about-grid .prose > ul {
+.about-details > ul {
   list-style: none;
   padding-inline-start: 1rem;
   border-inline-start: 2px solid var(--line);
 }
-.about-grid .prose > ul > li { position: relative; margin-block: 0 1.2rem; }
-.about-grid .prose > ul > li::before {
+.about-details > ul > li { position: relative; margin-block: 0 1.2rem; }
+.about-details > ul > li::before {
   content: "";
   position: absolute;
   inset: .7em auto auto calc(-1rem - 5px);
@@ -449,8 +460,8 @@ html:lang(en) .hero h1 {
   border-radius: 50%;
   background: var(--paper);
 }
-.about-grid .prose li p:first-child { margin-bottom: .28rem; }
-.about-grid .prose li small {
+.about-details li p:first-child { margin-bottom: .28rem; }
+.about-details li small {
   display: block;
   color: var(--muted);
   font-size: .84em;
@@ -590,14 +601,12 @@ html:lang(en) .hero h1 {
   .hero-photo { justify-self: start; width: min(100%, 18rem); }
   .topic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .feature-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); }
-  .about-grid {
-    grid-template: "heading portrait" auto "bio bio" 1fr / minmax(0, 1fr) clamp(5.25rem, 18vw, 8rem);
-    align-items: center;
-    gap: 1.5rem 1rem;
-    padding-top: 1.55rem;
+  .about-lead {
+    grid-template: "heading portrait" auto "intro intro" auto / minmax(0, 1fr) clamp(5.25rem, 18vw, 8rem);
+    gap: 1.25rem 1rem;
   }
-  .about-grid .page-heading { padding-block: .65rem; }
-  .about-photo { margin-top: 0; padding: .28rem; border-radius: .7rem; }
+  .about-lead .page-heading { align-self: center; }
+  .about-photo { width: 100%; padding: .28rem; border-radius: .7rem; }
   .about-photo img { border-radius: .45rem; }
 }
 
