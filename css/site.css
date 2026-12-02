@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  --paper: #f8f7f3;
+  --paper: #f8f5ee;
   --surface: #fffefb;
   --ink: #1a293d;
   --muted: #506075;
@@ -458,6 +458,7 @@ html:lang(en) .hero h1 {
 .prose a.headerlink:empty { display: none; }
 .reading { max-width: 46rem; min-width: 0; }
 .article-page { max-width: 65rem; }
+.article-page:has(.article-toc) { max-width: 70rem; }
 .article-heading {
   margin-top: clamp(1.35rem, 4vw, 3rem);
   padding: clamp(1.25rem, 4vw, 3.1rem);
@@ -468,16 +469,14 @@ html:lang(en) .hero h1 {
 .article-heading h1 { font-size: clamp(1.65rem, 4.1vw, 2.6rem); }
 .article-meta { margin-top: .9rem; }
 .article-description { max-width: 44rem; margin-top: .75rem; color: var(--muted); }
-.article-grid { display: grid; gap: 1.75rem clamp(1.55rem, 4vw, 3.3rem); padding-top: clamp(1.5rem, 4vw, 2.9rem); }
-.article-grid.with-toc { grid-template-columns: minmax(0, 1fr) minmax(10.5rem, 14rem); }
+.article-grid { display: grid; gap: 1.75rem clamp(1.55rem, 3.3vw, 3rem); padding-top: clamp(1.5rem, 4vw, 2.9rem); }
+.article-grid.with-toc { grid-template-columns: minmax(0, 1fr) clamp(16rem, 28vw, 22rem); }
 .with-toc .reading { grid-area: 1 / 1; }
 .article-toc {
   position: sticky;
   top: 1rem;
   grid-area: 1 / 2;
   align-self: start;
-  max-height: calc(100vh - 2rem);
-  overflow: auto;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -485,11 +484,24 @@ html:lang(en) .hero h1 {
   font-size: .86rem;
 }
 .article-toc summary { cursor: pointer; font-weight: 700; }
-.article-toc ol { padding-left: .85rem; margin-block: .2rem; list-style: none; }
-.article-toc .toc { padding-left: 0; margin-top: .55rem; }
-.article-toc li + li { margin-top: .2rem; }
-.article-toc a { color: var(--muted); text-decoration: none; overflow-wrap: anywhere; }
-.article-toc a:hover { text-decoration: underline; }
+.article-toc nav {
+  max-height: calc(100vh - 5.5rem);
+  overflow: auto;
+  margin-top: .55rem;
+  scrollbar-width: thin;
+}
+.article-toc ol { margin: 0; padding-inline-start: .7rem; list-style: none; }
+.article-toc .toc { padding-inline-start: 0; }
+.article-toc a {
+  display: block;
+  padding-block: .18rem;
+  color: var(--muted);
+  line-height: 1.48;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.article-toc a:hover { color: var(--nus-blue); text-decoration: underline; }
+.article-toc a:focus-visible { outline-offset: -2px; }
 .prose { font-size: clamp(1rem, 1.5vw, 1.075rem); line-height: 1.9; overflow-wrap: anywhere; }
 .prose > :first-child { margin-top: 0; }
 .prose :is(h1, h2, h3, h4, h5, h6) { line-height: 1.45; margin: 1.9em 0 .65em; }
@@ -566,6 +578,13 @@ html:lang(en) .hero h1 {
 .article-neighbors a:hover { border-color: var(--accent-border); text-decoration: underline; }
 .article-neighbors span { display: block; color: var(--muted); font-size: .84rem; }
 
+@media (max-width: 56rem) {
+  .article-grid.with-toc { grid-template-columns: minmax(0, 1fr); }
+  .article-toc, .with-toc .reading { grid-area: auto; }
+  .article-toc { position: static; }
+  .article-toc nav { max-height: min(35vh, 13rem); }
+}
+
 @media (max-width: 48rem) {
   .hero { grid-template-columns: 1fr; gap: 1.5rem; }
   .hero-photo { justify-self: start; width: min(100%, 18rem); }
@@ -580,9 +599,6 @@ html:lang(en) .hero h1 {
   .about-grid .page-heading { padding-block: .65rem; }
   .about-photo { margin-top: 0; padding: .28rem; border-radius: .7rem; }
   .about-photo img { border-radius: .45rem; }
-  .article-grid.with-toc { grid-template-columns: minmax(0, 1fr); }
-  .article-toc, .with-toc .reading { grid-area: auto; }
-  .article-toc { position: static; max-height: 12rem; }
 }
 
 @media (max-width: 30rem) {
