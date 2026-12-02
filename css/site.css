@@ -557,6 +557,8 @@ html:lang(en) .hero h1 {
 .article-toc a:hover { color: var(--accent); text-decoration: underline; }
 .article-toc a:focus-visible { outline-offset: -2px; }
 .prose { font-size: clamp(1rem, 1.5vw, 1.075rem); line-height: 1.9; overflow-wrap: anywhere; }
+.plain-note { white-space: pre-wrap; }
+.plain-note pre { tab-size: 4; }
 .prose > :first-child { margin-top: 0; }
 .prose :is(h1, h2, h3, h4, h5, h6) { line-height: 1.45; margin: 1.9em 0 .65em; }
 .prose h2 { font-size: clamp(1.2rem, 2.45vw, 1.5rem); }
