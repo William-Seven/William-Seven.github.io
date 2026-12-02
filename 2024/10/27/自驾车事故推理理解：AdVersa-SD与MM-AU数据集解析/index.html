@@ -6,35 +6,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
   <script src="/js/color-theme.js"></script>
-  <title>自驾车事故推理理解：AdVersa-SD与MM-AU数据集解析 · WilliamZH</title>
+  <title>自驾车事故推理理解：AdVersa-SD与MM-AU数据集解析 · William</title>
   <link rel="canonical" href="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/">
   
-  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="WilliamZH">
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
   <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
   <meta name="description" content="本篇笔记解析了论文《Abductive Ego-View Accident Video Understanding for Safe Driving Perception》的核心内容，重点介绍了自驾车事故视频理解领域的最新进展，包括 MM-AU 数据集的构建、基于 AdVersa-SD 框架的事故原因推理方法，以及如何利用视频与文本的多模态数据，推断和预测潜在事故。">
 <meta property="og:type" content="article">
 <meta property="og:title" content="自驾车事故推理理解：AdVersa-SD与MM-AU数据集解析">
 <meta property="og:url" content="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/">
-<meta property="og:site_name" content="WilliamZH">
+<meta property="og:site_name" content="William">
 <meta property="og:description" content="本篇笔记解析了论文《Abductive Ego-View Accident Video Understanding for Safe Driving Perception》的核心内容，重点介绍了自驾车事故视频理解领域的最新进展，包括 MM-AU 数据集的构建、基于 AdVersa-SD 框架的事故原因推理方法，以及如何利用视频与文本的多模态数据，推断和预测潜在事故。">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/%E6%91%98%E8%A6%81.png">
 <meta property="og:image" content="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/introduction1.png">
 <meta property="og:image" content="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/%E6%AD%A3%E8%B4%9F%E5%AF%B9.png">
 <meta property="article:published_time" content="2024-10-27T11:22:19.000Z">
-<meta property="article:author" content="WilliamZH">
+<meta property="article:author" content="William">
 <meta property="article:tag" content="多模态模型">
 <meta property="article:tag" content="数据集与评测">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://william-seven.github.io/2024/10/27/%E8%87%AA%E9%A9%BE%E8%BD%A6%E4%BA%8B%E6%95%85%E6%8E%A8%E7%90%86%E7%90%86%E8%A7%A3%EF%BC%9AAdVersa-SD%E4%B8%8EMM-AU%E6%95%B0%E6%8D%AE%E9%9B%86%E8%A7%A3%E6%9E%90/%E6%91%98%E8%A6%81.png">
-  <link rel="stylesheet" href="/css/site.css?v=8e1fa8c402f2">
+  <link rel="stylesheet" href="/css/site.css?v=92625549e069">
   
 <meta name="generator" content="Hexo 7.0.0"></head>
 <body>
   <a class="skip-link" href="#main">跳到正文</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="wordmark" href="/"><span aria-hidden="true"></span>WilliamZH</a>
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
       <nav class="site-nav" aria-label="主导航">
         
           <a href="/">首页</a>
@@ -264,7 +264,7 @@
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <div>
-        <span class="wordmark"><span aria-hidden="true"></span>WilliamZH</span>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
         <div class="site-visits">
           <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
           <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
