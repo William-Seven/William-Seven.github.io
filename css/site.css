@@ -178,6 +178,26 @@ main { min-height: 65vh; }
   background: var(--tint);
   border-top: 1px solid var(--line);
 }
+.back-to-top {
+  position: fixed;
+  z-index: 1;
+  inset-inline-end: calc(clamp(.8rem, 3vw, 1.5rem) + env(safe-area-inset-right, 0px));
+  inset-block-end: calc(clamp(.8rem, 3vw, 1.5rem) + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 .25rem .9rem rgb(0 0 0 / .22);
+  font: 700 1.35rem / 1 var(--sans);
+  cursor: pointer;
+}
+.back-to-top[hidden] { display: none; }
+.back-to-top:hover { background: var(--accent-hover); }
 .footer-inner { min-height: 5.5rem; padding-block: .65rem; }
 .site-visits {
   display: flex;
