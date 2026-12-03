@@ -150,14 +150,14 @@
     <li>
       <time class="post-date" datetime="2026-08-10T16:00:00.000Z">2026.08.11</time>
       <div class="post-list-body">
-        <h3><a href="/2026/09/13/maximum-likelihood-and-kl-divergence/">从最大似然到 KL 散度：MSE、交叉熵与分布拟合</a></h3>
+        <h3><a href="/2026/08/11/mopd-paper-notes/">MOPD 论文阅读笔记：多教师在策略蒸馏与能力整合</a></h3>
         
           
-          <p>从似然函数与最大似然估计出发，推导 MSE 和交叉熵，再比较 Forward KL 与 Reverse KL 在分布拟合中的差异。</p>
+          <p>梳理 MOPD 如何用多个领域教师在学生自身的生成轨迹上提供逐 token 监督，并对比不同蒸馏目标、同源教师实验和工业规模训练结果。</p>
           
             <div class="post-topics">
               
-                <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
+                <a href="/categories/%E8%AE%BA%E6%96%87%E9%98%85%E8%AF%BB/">论文阅读</a>
               
             </div>
           
@@ -172,6 +172,24 @@
         
           
           <p>介绍在线策略蒸馏如何在学生模型自身生成的轨迹上提供逐 token 反馈，对比 OPD 与 GRPO、Forward KL 与 Reverse KL，并梳理训练步骤和准备事项。</p>
+          
+            <div class="post-topics">
+              
+                <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
+              
+            </div>
+          
+        
+      </div>
+    </li>
+  
+    <li>
+      <time class="post-date" datetime="2026-03-24T16:00:00.000Z">2026.03.25</time>
+      <div class="post-list-body">
+        <h3><a href="/2026/09/13/maximum-likelihood-and-kl-divergence/">从最大似然到 KL 散度：MSE、交叉熵与分布拟合</a></h3>
+        
+          
+          <p>从似然函数与最大似然估计出发，推导 MSE 和交叉熵，再比较 Forward KL 与 Reverse KL 在分布拟合中的差异。</p>
           
             <div class="post-topics">
               
@@ -244,24 +262,6 @@
         
           
           <p>对照从 FP32 到 INT4/NF4 的六种数值格式，比较位宽、动态范围和精度，并梳理 FP16、BF16 和 FP32 在混合精度训练中的分工与损失缩放。</p>
-          
-            <div class="post-topics">
-              
-                <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
-              
-            </div>
-          
-        
-      </div>
-    </li>
-  
-    <li>
-      <time class="post-date" datetime="2025-11-03T16:00:00.000Z">2025.11.04</time>
-      <div class="post-list-body">
-        <h3><a href="/2025/11/04/distributed-training-parallelism-and-zero/">分布式训练笔记：数据并行、模型并行与 ZeRO</a></h3>
-        
-          
-          <p>梳理数据并行、流水线并行和张量并行，记录 ZeRO 如何分阶段切分优化器状态、梯度和参数，以及显存与通信之间的取舍。</p>
           
             <div class="post-topics">
               

@@ -1,0 +1,1154 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
+  <title>MOPD 论文阅读笔记：多教师在策略蒸馏与能力整合 · William</title>
+  <link rel="canonical" href="https://william-seven.github.io/2026/08/11/mopd-paper-notes/">
+  
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
+  <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
+  <meta name="description" content="梳理 MOPD 如何用多个领域教师在学生自身的生成轨迹上提供逐 token 监督，并对比不同蒸馏目标、同源教师实验和工业规模训练结果。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="MOPD 论文阅读笔记：多教师在策略蒸馏与能力整合">
+<meta property="og:url" content="https://william-seven.github.io/2026/08/11/mopd-paper-notes/">
+<meta property="og:site_name" content="William">
+<meta property="og:description" content="梳理 MOPD 如何用多个领域教师在学生自身的生成轨迹上提供逐 token 监督，并对比不同蒸馏目标、同源教师实验和工业规模训练结果。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-08-10T16:00:00.000Z">
+<meta property="article:author" content="William">
+<meta property="article:tag" content="模型后训练">
+<meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/css/site.css?v=0cf9ed6fa6d6">
+  
+<link rel="stylesheet" href="/css/katex/katex.min.css">
+
+<meta name="generator" content="Hexo 7.0.0"></head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
+      <nav class="site-nav" aria-label="主导航">
+        
+          <a href="/">首页</a>
+        
+          <a href="/blog/" aria-current="true">博客</a>
+        
+          <a href="/about/">关于</a>
+        
+        
+      </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<article class="wrap article-page">
+  <header class="article-heading">
+    <a class="back-link" href="/blog/">← 所有文章</a>
+    <h1>MOPD 论文阅读笔记：多教师在策略蒸馏与能力整合</h1>
+    <div class="article-meta">
+      <time class="post-date" datetime="2026-08-10T16:00:00.000Z">2026.08.11</time>
+      
+      
+        <a href="/categories/%E8%AE%BA%E6%96%87%E9%98%85%E8%AF%BB/">论文阅读</a>
+      
+      <span class="visit-counter" data-visit-count="page_pv" hidden>浏览 <span></span> 次</span>
+    </div>
+    <p class="article-description">梳理 MOPD 如何用多个领域教师在学生自身的生成轨迹上提供逐 token 监督，并对比不同蒸馏目标、同源教师实验和工业规模训练结果。</p>
+  </header>
+  <div class="article-grid with-toc">
+    
+      <aside class="article-toc">
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
+          <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%80%BB%E7%BB%93"><span class="toc-text">1. 一句话总结</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E7%A0%94%E7%A9%B6%E8%83%8C%E6%99%AF%E4%B8%8E%E9%97%AE%E9%A2%98%E5%AE%9A%E4%B9%89"><span class="toc-text">2. 研究背景与问题定义</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-LLM-%E5%90%8E%E8%AE%AD%E7%BB%83%E4%B8%AD%E7%9A%84%E5%A4%9A%E8%83%BD%E5%8A%9B%E6%95%B4%E5%90%88%E9%97%AE%E9%A2%98"><span class="toc-text">2.1 LLM 后训练中的多能力整合问题</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-%E7%8E%B0%E6%9C%89%E6%96%B9%E6%B3%95%E5%8F%8A%E5%85%B6%E9%97%AE%E9%A2%98"><span class="toc-text">3. 现有方法及其问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-Mix-RL"><span class="toc-text">3.1 Mix-RL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-Cascade-RL"><span class="toc-text">3.2 Cascade RL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-Off-Policy-Finetune"><span class="toc-text">3.3 Off-Policy Finetune</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-Param-Merge"><span class="toc-text">3.4 Param-Merge</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-5-MOPD-%E7%9A%84%E5%AE%9A%E4%BD%8D"><span class="toc-text">3.5 MOPD 的定位</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-%E6%96%B9%E6%B3%95%E6%80%BB%E8%A7%88"><span class="toc-text">4. 方法总览</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-Stage-1%EF%BC%9AGeneral-SFT"><span class="toc-text">4.1 Stage 1：General SFT</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-Stage-2%EF%BC%9ADomain-specialized-RL-Teachers"><span class="toc-text">4.2 Stage 2：Domain-specialized RL Teachers</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-3-Stage-3%EF%BC%9AMOPD-Capability-Integration"><span class="toc-text">4.3 Stage 3：MOPD Capability Integration</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-MOPD-%E7%9A%84%E6%95%B0%E5%AD%A6%E5%BD%A2%E5%BC%8F"><span class="toc-text">5. MOPD 的数学形式</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#5-1-Reverse-KL-%E7%9B%AE%E6%A0%87"><span class="toc-text">5.1 Reverse-KL 目标</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-2-Policy-gradient-%E5%AE%9E%E7%8E%B0"><span class="toc-text">5.2 Policy-gradient 实现</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-3-Top-k-Distillation-%E5%AE%9E%E7%8E%B0"><span class="toc-text">5.3 Top-k Distillation 实现</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-Teacher-Routing-%E4%B8%8E%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD"><span class="toc-text">6. Teacher Routing 与基础设施</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#6-1-Per-prompt-Routing"><span class="toc-text">6.1 Per-prompt Routing</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-2-Teacher-Prefill-Service"><span class="toc-text">6.2 Teacher Prefill Service</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#7-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1"><span class="toc-text">7. 实验设计</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#7-1-%E4%B8%BB%E5%AE%9E%E9%AA%8C%E6%A8%A1%E5%9E%8B"><span class="toc-text">7.1 主实验模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-2-%E4%BB%BB%E5%8A%A1%E9%A2%86%E5%9F%9F%E4%B8%8E%E8%AF%84%E4%BC%B0%E9%9B%86"><span class="toc-text">7.2 任务领域与评估集</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-3-Normalized-Score"><span class="toc-text">7.3 Normalized Score</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#8-%E8%AE%AD%E7%BB%83%E6%95%B0%E6%8D%AE%E4%B8%8E%E5%8F%82%E6%95%B0%E8%AE%BE%E7%BD%AE"><span class="toc-text">8. 训练数据与参数设置</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#8-1-Math"><span class="toc-text">8.1 Math</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-2-Instruction-Following"><span class="toc-text">8.2 Instruction Following</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-3-Software-Engineering"><span class="toc-text">8.3 Software Engineering</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-4-Per-domain-RL-%E8%AE%BE%E7%BD%AE"><span class="toc-text">8.4 Per-domain RL 设置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-5-Cascade-RL-%E8%AE%BE%E7%BD%AE"><span class="toc-text">8.5 Cascade RL 设置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-6-Mix-RL-%E8%AE%BE%E7%BD%AE"><span class="toc-text">8.6 Mix-RL 设置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-7-MOPD-%E8%AE%BE%E7%BD%AE"><span class="toc-text">8.7 MOPD 设置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-8-%E8%AF%84%E4%BC%B0%E5%8D%8F%E8%AE%AE"><span class="toc-text">8.8 评估协议</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#9-%E4%B8%BB%E5%AE%9E%E9%AA%8C%E7%BB%93%E6%9E%9C"><span class="toc-text">9. 主实验结果</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#9-1-Table-2%EF%BC%9AQwen3-30B-A3B-%E5%A4%9A%E9%A2%86%E5%9F%9F%E6%95%B4%E5%90%88%E7%BB%93%E6%9E%9C"><span class="toc-text">9.1 Table 2：Qwen3-30B-A3B 多领域整合结果</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#9-2-%E4%B8%BB%E8%A6%81%E8%A7%82%E5%AF%9F"><span class="toc-text">9.2 主要观察</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%A7%82%E5%AF%9F-1%EF%BC%9AMOPD-%E6%80%BB%E4%BD%93%E6%9C%80%E4%BD%B3"><span class="toc-text">观察 1：MOPD 总体最佳</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%A7%82%E5%AF%9F-2%EF%BC%9AMOPD-%E7%BB%A7%E6%89%BF%E8%83%BD%E5%8A%9B%E6%9C%80%E5%9D%87%E8%A1%A1"><span class="toc-text">观察 2：MOPD 继承能力最均衡</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%A7%82%E5%AF%9F-3%EF%BC%9ACascade-RL-%E5%AD%98%E5%9C%A8%E8%B7%A8%E9%A2%86%E5%9F%9F%E5%B9%B2%E6%89%B0"><span class="toc-text">观察 3：Cascade RL 存在跨领域干扰</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%A7%82%E5%AF%9F-4%EF%BC%9AOff-Policy-Finetune-%E8%BD%AC%E7%A7%BB%E4%B8%8D%E5%9D%87%E8%A1%A1"><span class="toc-text">观察 4：Off-Policy Finetune 转移不均衡</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E8%A7%82%E5%AF%9F-5%EF%BC%9AParam-Merge-%E5%AF%B9%E6%96%B9%E6%B3%95%E5%BE%88%E6%95%8F%E6%84%9F"><span class="toc-text">观察 5：Param-Merge 对方法很敏感</span></a></li></ol></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#10-%E6%A0%B7%E6%9C%AC%E6%95%88%E7%8E%87%E5%88%86%E6%9E%90"><span class="toc-text">10. 样本效率分析</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#11-Ablation%EF%BC%9APolicy-gradient-vs-Top-k-Distillation"><span class="toc-text">11. Ablation：Policy-gradient vs Top-k Distillation</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#12-Same-Origin-Teacher-%E7%A8%B3%E5%AE%9A%E6%80%A7%E5%88%86%E6%9E%90"><span class="toc-text">12. Same-Origin Teacher 稳定性分析</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#12-1-%E5%AE%9E%E9%AA%8C%E8%AE%BE%E8%AE%A1"><span class="toc-text">12.1 实验设计</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#12-2-%E7%BB%93%E6%9E%9C"><span class="toc-text">12.2 结果</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#12-3-Policy-gradient-%E4%B8%8B%E7%9A%84%E9%97%AE%E9%A2%98"><span class="toc-text">12.3 Policy-gradient 下的问题</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#12-4-Top-k-%E4%B8%8B%E7%9A%84%E9%97%AE%E9%A2%98"><span class="toc-text">12.4 Top-k 下的问题</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#12-5-%E7%BB%93%E8%AE%BA"><span class="toc-text">12.5 结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#13-Multi-round-Student%E2%80%93Teacher-Evolution"><span class="toc-text">13. Multi-round Student–Teacher Evolution</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#13-1-%E5%AE%9E%E9%AA%8C%E6%B5%81%E7%A8%8B"><span class="toc-text">13.1 实验流程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#13-2-Table-4%EF%BC%9A%E5%A4%9A%E8%BD%AE%E7%BB%93%E6%9E%9C"><span class="toc-text">13.2 Table 4：多轮结果</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#13-3-%E7%BB%93%E8%AE%BA"><span class="toc-text">13.3 结论</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#14-%E5%B7%A5%E4%B8%9A%E8%A7%84%E6%A8%A1%E5%AE%9E%E9%AA%8C%EF%BC%9AMiMo-V2-Flash"><span class="toc-text">14. 工业规模实验：MiMo-V2-Flash</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#14-1-Table-3%EF%BC%9AMiMo-V2-Flash-%E7%BB%93%E6%9E%9C"><span class="toc-text">14.1 Table 3：MiMo-V2-Flash 结果</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#14-2-%E8%A7%82%E5%AF%9F"><span class="toc-text">14.2 观察</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#15-%E4%B8%8E-Nemotron-Cascade-2-%E4%B8%AD-MOPD-%E7%9A%84%E5%85%B3%E7%B3%BB"><span class="toc-text">15. 与 Nemotron-Cascade 2 中 MOPD 的关系</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#16-%E8%AE%BA%E6%96%87%E7%9A%84%E9%87%8D%E8%A6%81%E7%BB%93%E8%AE%BA"><span class="toc-text">16. 论文的重要结论</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#16-1-MOPD-%E6%98%AF%E4%B8%80%E7%A7%8D-policy-space-capability-integration-%E6%96%B9%E6%B3%95"><span class="toc-text">16.1 MOPD 是一种 policy-space capability integration 方法</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#16-2-Dense-token-level-supervision-%E6%98%AF%E6%A0%B7%E6%9C%AC%E6%95%88%E7%8E%87%E5%85%B3%E9%94%AE"><span class="toc-text">16.2 Dense token-level supervision 是样本效率关键</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#16-3-%E5%90%8C%E6%BA%90-teacher-%E6%AF%94%E5%BC%BA-teacher-%E6%9B%B4%E9%87%8D%E8%A6%81"><span class="toc-text">16.3 同源 teacher 比强 teacher 更重要</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#16-4-MOPD-%E5%8F%AF%E4%BB%A5%E6%94%AF%E6%8C%81%E5%B7%A5%E4%B8%9A%E5%8C%96%E5%B9%B6%E8%A1%8C%E5%90%8E%E8%AE%AD%E7%BB%83"><span class="toc-text">16.4 MOPD 可以支持工业化并行后训练</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#16-5-MOPD-%E4%BB%8D%E4%B8%8D%E8%83%BD%E5%AE%8C%E5%85%A8%E6%97%A0%E6%8D%9F%E7%BB%A7%E6%89%BF%E6%89%80%E6%9C%89-teacher"><span class="toc-text">16.5 MOPD 仍不能完全无损继承所有 teacher</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#17-%E5%B1%80%E9%99%90%E6%80%A7"><span class="toc-text">17. 局限性</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#17-1-%E5%AF%B9-same-origin-%E5%81%87%E8%AE%BE%E4%BE%9D%E8%B5%96%E8%BE%83%E5%BC%BA"><span class="toc-text">17.1 对 same-origin 假设依赖较强</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#17-2-%E9%9C%80%E8%A6%81%E8%AE%AD%E7%BB%83%E5%A4%9A%E4%B8%AA%E5%BC%BA-teacher"><span class="toc-text">17.2 需要训练多个强 teacher</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#17-3-%E4%BE%9D%E8%B5%96%E6%B8%85%E6%99%B0%E7%9A%84%E9%A2%86%E5%9F%9F%E8%B7%AF%E7%94%B1"><span class="toc-text">17.3 依赖清晰的领域路由</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#17-4-Teacher-prefill-%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD%E5%A4%8D%E6%9D%82"><span class="toc-text">17.4 Teacher prefill 基础设施复杂</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#17-5-%E5%A4%9A%E8%BD%AE-MOPD-%E4%BB%8D%E9%9C%80%E6%9B%B4%E5%A4%9A%E9%AA%8C%E8%AF%81"><span class="toc-text">17.5 多轮 MOPD 仍需更多验证</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#18-%E9%87%8D%E8%A6%81%E6%8E%A8%E8%AE%BA%E4%B8%8E%E5%90%8E%E7%BB%AD%E7%A0%94%E7%A9%B6%E6%96%B9%E5%90%91"><span class="toc-text">18. 重要推论与后续研究方向</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#18-1-Teacher-selection-%E5%8F%AF%E8%83%BD%E6%AF%94-loss-%E5%BD%A2%E5%BC%8F%E6%9B%B4%E5%85%B3%E9%94%AE"><span class="toc-text">18.1 Teacher selection 可能比 loss 形式更关键</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#18-2-Routing-%E5%8F%AF%E8%83%BD%E6%88%90%E4%B8%BA-MOPD-%E7%9A%84%E6%A0%B8%E5%BF%83%E6%89%A9%E5%B1%95%E7%82%B9"><span class="toc-text">18.2 Routing 可能成为 MOPD 的核心扩展点</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#18-3-%E5%A4%9A-teacher-%E5%86%B2%E7%AA%81%E9%9C%80%E8%A6%81%E6%9B%B4%E7%B3%BB%E7%BB%9F%E7%9A%84%E5%A4%84%E7%90%86"><span class="toc-text">18.3 多 teacher 冲突需要更系统的处理</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#18-4-MOPD-%E5%8F%AF%E8%83%BD%E6%88%90%E4%B8%BA-Cascade-RL-%E7%9A%84%E6%A0%87%E5%87%86%E7%A8%B3%E5%AE%9A%E5%8C%96%E9%98%B6%E6%AE%B5"><span class="toc-text">18.4 MOPD 可能成为 Cascade RL 的标准稳定化阶段</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#18-5-Dense-token-level-advantage-%E5%8F%AF%E8%83%BD%E6%9B%BF%E4%BB%A3%E9%83%A8%E5%88%86-RL-reward-%E5%B7%A5%E7%A8%8B"><span class="toc-text">18.5 Dense token-level advantage 可能替代部分 RL reward 工程</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#18-6-MOPD-%E7%9A%84-evaluation-%E4%B8%8D%E5%BA%94%E5%8F%AA%E7%9C%8B%E5%B9%B3%E5%9D%87%E5%88%86"><span class="toc-text">18.6 MOPD 的 evaluation 不应只看平均分</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#19-%E6%88%91%E7%9A%84%E7%90%86%E8%A7%A3%E6%80%BB%E7%BB%93"><span class="toc-text">19. 我的理解总结</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#20-%E5%8F%82%E8%80%83%E9%93%BE%E6%8E%A5"><span class="toc-text">20. 参考链接</span></a></li></ol></nav>
+        </details>
+      </aside>
+    
+    <div class="reading">
+      <div class="prose"><blockquote>
+<p>论文：<strong>MOPD: Multi-Teacher On-Policy Distillation for Capability Integration in LLM Post-Training</strong><br>作者：Wenhan Ma, Jianyu Wei, Liang Zhao, Hailin Zhang, Bangjun Xiao, Lei Li, Qibin Yang, Bofei Gao, Yudong Wang, Rang Li, Jinhao Dong, Zhifang Sui, Fuli Luo<br>机构：Peking University, Xiaomi LLM Core, University of Hong Kong, Renmin University of China<br>来源：arXiv:2606.30406v1, 2026-06-29<br>主题：多教师在策略蒸馏；LLM 后训练；多领域能力整合；on-policy distillation；capability integration</p>
+</blockquote>
+<hr>
+<h2 id="1-一句话总结"><a href="#1-一句话总结" class="headerlink" title="1. 一句话总结"></a>1. 一句话总结</h2><p>MOPD 提出了一种用于 LLM 后训练的 <strong>多教师在策略蒸馏</strong>范式：先从同一个 SFT checkpoint 出发，为不同领域独立训练 RL teacher；再让一个统一 student 在自己的 rollout 分布上，按 prompt 所属领域路由到对应 teacher，并用逐 token 的 teacher log-probability &#x2F; distribution supervision 做 distillation，从而把多个领域专家能力整合进一个模型。</p>
+<p>它试图同时满足三个条件：</p>
+<ol>
+<li><strong>On-policy</strong>：student 在自己的生成轨迹上训练，避免 off-policy imitation 的 exposure bias。</li>
+<li><strong>Dense optimization</strong>：teacher 在每个 token 位置给监督，比 RL 的 sequence-level sparse reward 更密集。</li>
+<li><strong>Parallelisable</strong>：各领域 teacher 可以独立并行训练，最后统一蒸馏到 student。</li>
+</ol>
+<p>论文的核心实验结论是：在 Qwen3-30B-A3B 上，MOPD 的 normalized score 达到 <strong>0.9373</strong>，明显优于 Mix-RL、Cascade RL、Off-Policy Finetune 和 Param-Merge；并已部署到工业级模型 <strong>MiMo-V2-Flash</strong> 的后训练流程中。</p>
+<hr>
+<h2 id="2-研究背景与问题定义"><a href="#2-研究背景与问题定义" class="headerlink" title="2. 研究背景与问题定义"></a>2. 研究背景与问题定义</h2><h3 id="2-1-LLM-后训练中的多能力整合问题"><a href="#2-1-LLM-后训练中的多能力整合问题" class="headerlink" title="2.1 LLM 后训练中的多能力整合问题"></a>2.1 LLM 后训练中的多能力整合问题</h3><p>现代大模型通常在后训练阶段通过 RL 强化某一类能力，例如：</p>
+<ul>
+<li>数学推理：verifiable-answer RL &#x2F; RLVR；</li>
+<li>软件工程：agent-style RL + executable sandbox；</li>
+<li>指令遵循：rubric-based RL；</li>
+<li>开放式对话 &#x2F; 写作：RLHF 或 reward model；</li>
+<li>搜索、工具调用、agent 任务：environment-based RL。</li>
+</ul>
+<p>这些任务各自都可以训练出很强的 <strong>domain specialist teacher</strong>。但最终部署时，通常希望得到一个单一模型，能够同时具备这些能力。</p>
+<p>因此，论文关注的问题是：</p>
+<blockquote>
+<p>如何将多个领域 RL teacher 的能力稳定、高效地整合到一个 student 模型中，同时避免跨领域干扰、顺序训练遗忘、离线蒸馏 exposure bias 和参数合并不稳定？</p>
+</blockquote>
+<hr>
+<h2 id="3-现有方法及其问题"><a href="#3-现有方法及其问题" class="headerlink" title="3. 现有方法及其问题"></a>3. 现有方法及其问题</h2><p>论文将 MOPD 与四类常见能力整合方法进行对比。</p>
+<h3 id="3-1-Mix-RL"><a href="#3-1-Mix-RL" class="headerlink" title="3.1 Mix-RL"></a>3.1 Mix-RL</h3><p><strong>做法</strong>：把不同领域的 prompts 混在一起，统一做 multi-domain RL。</p>
+<p>优点：</p>
+<ul>
+<li>on-policy；</li>
+<li>只有一个训练流程；</li>
+<li>不需要训练后再额外整合。</li>
+</ul>
+<p>问题：</p>
+<ul>
+<li>不同领域 reward &#x2F; advantage 信号会互相干扰；</li>
+<li>容易出现 see-saw effect，即某个领域提升时另一个领域下降；</li>
+<li>每个领域的 reward、response length、verification cost 不同，联合训练的 batch 效率和稳定性较差；</li>
+<li>训练过程无法并行分离各领域能力开发。</li>
+</ul>
+<h3 id="3-2-Cascade-RL"><a href="#3-2-Cascade-RL" class="headerlink" title="3.2 Cascade RL"></a>3.2 Cascade RL</h3><p><strong>做法</strong>：按领域顺序执行 RL，例如论文中的顺序为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">IF → Math → SWE</span><br></pre></td></tr></table></figure>
+
+<p>优点：</p>
+<ul>
+<li>每个阶段任务更同质；</li>
+<li>每个领域可以独立设置超参数；</li>
+<li>工程上比一次性混合 RL 更可控。</li>
+</ul>
+<p>问题：</p>
+<ul>
+<li>后续领域训练可能导致早期领域能力退化；</li>
+<li>串行训练链条长，稳定性风险增加；</li>
+<li>无法并行开发 teacher；</li>
+<li>训练顺序会影响最终结果。</li>
+</ul>
+<p>论文明确指出：Cascade RL 按领域顺序训练，早期能力可能随着后续阶段训练而衰退。</p>
+<h3 id="3-3-Off-Policy-Finetune"><a href="#3-3-Off-Policy-Finetune" class="headerlink" title="3.3 Off-Policy Finetune"></a>3.3 Off-Policy Finetune</h3><p><strong>做法</strong>：先训练多个领域 teacher，再让 teacher 生成离线答案，student 对这些 teacher-generated trajectories 做 SFT。</p>
+<p>优点：</p>
+<ul>
+<li>teacher 生成结果可以离线缓存；</li>
+<li>实现简单，类似普通 supervised finetuning；</li>
+<li>可以并行生成不同 teacher 数据。</li>
+</ul>
+<p>问题：</p>
+<ul>
+<li>student 训练时看到的是 teacher trajectory；</li>
+<li>student 推理时走的是自己的 trajectory；</li>
+<li>训练状态分布和推理状态分布不一致，存在 exposure bias；</li>
+<li>student 一旦偏离 teacher trajectory，离线数据无法纠正其实际 visited states。</li>
+</ul>
+<h3 id="3-4-Param-Merge"><a href="#3-4-Param-Merge" class="headerlink" title="3.4 Param-Merge"></a>3.4 Param-Merge</h3><p><strong>做法</strong>：将多个 teacher 的参数直接融合，例如：</p>
+<ul>
+<li>weight averaging；</li>
+<li>task arithmetic；</li>
+<li>task vector composition。</li>
+</ul>
+<p>优点：</p>
+<ul>
+<li>不需要额外训练或只需要很少训练；</li>
+<li>teacher 可并行开发；</li>
+<li>推理时仍是单模型。</li>
+</ul>
+<p>问题：</p>
+<ul>
+<li>权重空间融合通常不稳定；</li>
+<li>不同领域 teacher 的参数更新可能相互冲突；</li>
+<li>对 merge coefficient 很敏感；</li>
+<li>很难同时匹配所有 teacher 的峰值能力。</li>
+</ul>
+<h3 id="3-5-MOPD-的定位"><a href="#3-5-MOPD-的定位" class="headerlink" title="3.5 MOPD 的定位"></a>3.5 MOPD 的定位</h3><p>MOPD 试图在上述方法之间取得更优平衡：</p>
+<div class="note-table" tabindex="0" role="region" aria-label="3.5 MOPD 的定位">
+
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th align="right">Dense optimization</th>
+<th align="right">On-policy</th>
+<th align="right">Parallelisable</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Param-Merge</td>
+<td align="right">否</td>
+<td align="right">不适用</td>
+<td align="right">是</td>
+</tr>
+<tr>
+<td>Off-Policy Finetune</td>
+<td align="right">是</td>
+<td align="right">否</td>
+<td align="right">是</td>
+</tr>
+<tr>
+<td>Mix-RL</td>
+<td align="right">否</td>
+<td align="right">是</td>
+<td align="right">否</td>
+</tr>
+<tr>
+<td>Cascade RL</td>
+<td align="right">否</td>
+<td align="right">是</td>
+<td align="right">否</td>
+</tr>
+<tr>
+<td><strong>MOPD</strong></td>
+<td align="right"><strong>是</strong></td>
+<td align="right"><strong>是</strong></td>
+<td align="right"><strong>是</strong></td>
+</tr>
+</tbody></table>
+</div>
+
+<p>MOPD 的核心差异是：能力融合不发生在 weight space，也不发生在 static teacher data space，而发生在 <strong>student on-policy rollout 上的 policy space</strong>。</p>
+<hr>
+<h2 id="4-方法总览"><a href="#4-方法总览" class="headerlink" title="4. 方法总览"></a>4. 方法总览</h2><p>MOPD 的完整流程分为三个阶段。</p>
+<h3 id="4-1-Stage-1：General-SFT"><a href="#4-1-Stage-1：General-SFT" class="headerlink" title="4.1 Stage 1：General SFT"></a>4.1 Stage 1：General SFT</h3><p>首先从 base model 出发，在覆盖多领域能力的通用数据上做 SFT，得到一个统一的 SFT checkpoint。</p>
+<p>该 checkpoint 有两个用途：</p>
+<ol>
+<li>作为 Stage 2 中所有 domain RL teachers 的共同初始化；</li>
+<li>作为 Stage 3 中 MOPD student 的初始化。</li>
+</ol>
+<p>论文强调这一点非常重要，因为 MOPD 的稳定性依赖 <strong>same-origin teachers</strong>：teacher 和 student 都来自同一个 SFT checkpoint，分布距离更近。</p>
+<hr>
+<h3 id="4-2-Stage-2：Domain-specialized-RL-Teachers"><a href="#4-2-Stage-2：Domain-specialized-RL-Teachers" class="headerlink" title="4.2 Stage 2：Domain-specialized RL Teachers"></a>4.2 Stage 2：Domain-specialized RL Teachers</h3><p>从 Stage-1 SFT checkpoint 出发，为每个领域独立训练一个 RL teacher：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub></mrow><annotation encoding="application/x-tex">\pi_{\phi_d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 表示领域。</p>
+<p>每个领域 teacher 可以使用最适合自己的 RL recipe，例如：</p>
+<ul>
+<li>Math：verifiable-answer RL；</li>
+<li>Instruction Following：rubric &#x2F; constraint-based RL；</li>
+<li>Software Engineering：executable-sandbox agent RL。</li>
+</ul>
+<p>这种设计带来三个工程收益：</p>
+<ol>
+<li><strong>并行开发</strong>：不同领域 teacher 可以同时训练。</li>
+<li><strong>配方解耦</strong>：每个领域可以单独设计 reward、rollout、验证器和超参数。</li>
+<li><strong>风险隔离</strong>：某个领域 teacher 训练失败，不会影响其他领域 teacher。</li>
+</ol>
+<hr>
+<h3 id="4-3-Stage-3：MOPD-Capability-Integration"><a href="#4-3-Stage-3：MOPD-Capability-Integration" class="headerlink" title="4.3 Stage 3：MOPD Capability Integration"></a>4.3 Stage 3：MOPD Capability Integration</h3><p>在第三阶段：</p>
+<ul>
+<li>student 从 Stage-1 SFT checkpoint 初始化；</li>
+<li>Stage-2 的所有领域 teacher 冻结；</li>
+<li>使用多领域 prompt 数据训练 student；</li>
+<li>每个 prompt 根据所属领域路由到对应 teacher；</li>
+<li>teacher 不重新生成答案，只对 student 生成的 trajectory 做 prefill，返回每个 token 的 log-probability 或 top-k logits；</li>
+<li>student 用 token-level distillation loss 向对应 teacher 靠近。</li>
+</ul>
+<p>训练过程可以概括为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">sample prompt x</span><br><span class="line">→ student 生成 y ~ πθ(.|x)</span><br><span class="line">→ 根据 x 的领域 d 路由到 teacher πφd</span><br><span class="line">→ teacher 对 student trajectory 做 prefill</span><br><span class="line">→ 计算 token-level teacher-student logprob gap</span><br><span class="line">→ 更新 student</span><br></pre></td></tr></table></figure>
+
+<p>这里的关键是：<strong>student 学习的是自己实际生成轨迹上的 teacher 反馈</strong>，而不是模仿 teacher 离线生成的答案。</p>
+<hr>
+<h2 id="5-MOPD-的数学形式"><a href="#5-MOPD-的数学形式" class="headerlink" title="5. MOPD 的数学形式"></a>5. MOPD 的数学形式</h2><h3 id="5-1-Reverse-KL-目标"><a href="#5-1-Reverse-KL-目标" class="headerlink" title="5.1 Reverse-KL 目标"></a>5.1 Reverse-KL 目标</h3><p>给定 prompt <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span>，student 生成 rollout：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>y</mi><mo>∼</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mo>⋅</mo><mi mathvariant="normal">∣</mi><mi>x</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">y \sim \pi_\theta(\cdot|x)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">⋅</span><span class="mord">∣</span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span></span>
+<p>对于每个 token 位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>，student 和对应 teacher 的 next-token distribution 分别为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mo>⋅</mo><mi mathvariant="normal">∣</mi><mi>x</mi><mo separator="true">,</mo><msub><mi>y</mi><mrow><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\pi_\theta(\cdot|x,y_{&lt;t})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">⋅</span><span class="mord">∣</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mo>⋅</mo><mi mathvariant="normal">∣</mi><mi>x</mi><mo separator="true">,</mo><msub><mi>y</mi><mrow><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\pi_{\phi_d}(\cdot|x,y_{&lt;t})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">⋅</span><span class="mord">∣</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<p>MOPD 的基础目标是逐 token reverse KL：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi mathvariant="script">L</mi><mrow><mi mathvariant="normal">r</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">v</mi><mtext>-</mtext><mi mathvariant="normal">K</mi><mi mathvariant="normal">L</mi></mrow></msub><mo>=</mo><msub><mi mathvariant="double-struck">E</mi><mrow><mi>x</mi><mo separator="true">,</mo><mtext> </mtext><mi>y</mi><mo>∼</mo><msub><mi>π</mi><mi>θ</mi></msub></mrow></msub><mrow><mo fence="true">[</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">∣</mi><mi>y</mi><mi mathvariant="normal">∣</mi></mrow></mfrac><munder><mo>∑</mo><mi>t</mi></munder><munder><mo>∑</mo><mi>v</mi></munder><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mi>log</mi><mo>⁡</mo><mfrac><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow><mrow><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow></mfrac><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">\mathcal{L}_{\mathrm{rev\text{-}KL}}
+=
+\mathbb{E}_{x,\,y\sim\pi_{\theta}}
+\left[
+\frac{1}{|y|}
+\sum_t
+\sum_v
+\pi_{\theta}(v)
+\log
+\frac{\pi_{\theta}(v)}{\pi_{\phi_d}(v)}
+\right]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight" style="margin-right:0.0139em;">rev</span><span class="mord text mtight"><span class="mord mtight">-</span></span><span class="mord mathrm mtight">KL</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3em;vertical-align:-1.25em;"></span><span class="mord"><span class="mord mathbb">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="mpunct mtight">,</span><span class="mspace mtight" style="margin-right:0.1952em;"></span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span><span class="mrel mtight">∼</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.0359em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size4">[</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">v</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9721em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size4">]</span></span></span></span></span></span></span>
+<p>其中 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> 遍历词表。</p>
+<p>直觉：如果 student 在自己访问到的状态上和 teacher 分布不一致，loss 会推动 student 向 teacher 靠近。</p>
+<hr>
+<h3 id="5-2-Policy-gradient-实现"><a href="#5-2-Policy-gradient-实现" class="headerlink" title="5.2 Policy-gradient 实现"></a>5.2 Policy-gradient 实现</h3><p>论文将 reverse-KL 写成 policy-gradient 形式，使其可以直接接入 PPO&#x2F;GRPO 类训练框架。</p>
+<p>其 token-level advantage 为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mover accent="true"><mi>A</mi><mo>^</mo></mover><mrow><mtext>MOPD</mtext><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">g</mi></mrow><mrow><mo fence="true">[</mo><mi>log</mi><mo>⁡</mo><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>−</mo><mi>log</mi><mo>⁡</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">\hat{A}_{\text{MOPD},t}
+=
+\mathrm{sg}
+\left[
+\log \pi_{\phi_d}(y_t)
+-
+\log \pi_{\theta}(y_t)
+\right]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2329em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">A</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1111em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0139em;">sg</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">[</span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">]</span></span></span></span></span></span>
+<p>其中：</p>
+<ul>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">g</mi></mrow><annotation encoding="application/x-tex">\mathrm{sg}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0139em;">sg</span></span></span></span></span> 表示 stop-gradient；</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">y_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 是 student 实际采样出的 token；</li>
+<li>如果 teacher 对该 token 的概率高于 student，则 advantage 为正；</li>
+<li>如果 teacher 对该 token 的概率低于 student，则 advantage 为负。</li>
+</ul>
+<p>为了稳定训练，论文对 advantage 做双边裁剪：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mover accent="true"><mi>A</mi><mo>^</mo></mover><mrow><mtext>MOPD</mtext><mo separator="true">,</mo><mi>t</mi></mrow><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">p</mi></mrow></msubsup><mo>=</mo><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">p</mi></mrow><mo stretchy="false">(</mo><msub><mover accent="true"><mi>A</mi><mo>^</mo></mover><mrow><mtext>MOPD</mtext><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo separator="true">,</mo><mo>−</mo><msub><mi>A</mi><mi>max</mi><mo>⁡</mo></msub><mo separator="true">,</mo><mo>+</mo><msub><mi>A</mi><mi>max</mi><mo>⁡</mo></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\hat{A}^{\mathrm{clip}}_{\text{MOPD},t}
+=
+\mathrm{clip}
+(
+\hat{A}_{\text{MOPD},t},
+-A_{\max},
++A_{\max}
+)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.3967em;vertical-align:-0.4296em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">A</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1111em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.967em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.1809em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">clip</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4296em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2329em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathrm">clip</span></span><span class="mopen">(</span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">A</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1111em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">−</span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">+</span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<p>默认：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>A</mi><mi>max</mi><mo>⁡</mo></msub><mo>=</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">A_{\max}=5</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span></span>
+<p>最终 policy-gradient loss 为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi mathvariant="script">L</mi><mtext>MOPD</mtext><mrow><mi mathvariant="normal">P</mi><mi mathvariant="normal">G</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>θ</mi><mo stretchy="false">)</mo><mo>=</mo><mo>−</mo><msub><mi mathvariant="double-struck">E</mi><mrow><mi>x</mi><mo separator="true">,</mo><mi>y</mi></mrow></msub><mrow><mo fence="true">[</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">∣</mi><mi>y</mi><mi mathvariant="normal">∣</mi></mrow></mfrac><munder><mo>∑</mo><mi>t</mi></munder><msubsup><mover accent="true"><mi>A</mi><mo>^</mo></mover><mrow><mtext>MOPD</mtext><mo separator="true">,</mo><mi>t</mi></mrow><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">p</mi></mrow></msubsup><mi>log</mi><mo>⁡</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">\mathcal{L}^{\mathrm{PG}}_{\text{MOPD}}(\theta)
+=
+-
+\mathbb{E}_{x,y}
+\left[
+\frac{1}{|y|}
+\sum_t
+\hat{A}^{\mathrm{clip}}_{\text{MOPD},t}
+\log
+\pi_{\theta}(y_t)
+\right]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1413em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">PG</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3em;vertical-align:-1.25em;"></span><span class="mord">−</span><span class="mord"><span class="mord mathbb">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size4">[</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">A</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1111em;"><span class="mord">^</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.967em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.1809em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">clip</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4296em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size4">]</span></span></span></span></span></span></span>
+<p>论文指出这种形式的好处是：几乎可以直接放入现有 PPO&#x2F;GRPO 框架，只需要把 advantage 的来源替换成 teacher-student log-probability gap。</p>
+<hr>
+<h3 id="5-3-Top-k-Distillation-实现"><a href="#5-3-Top-k-Distillation-实现" class="headerlink" title="5.3 Top-k Distillation 实现"></a>5.3 Top-k Distillation 实现</h3><p>Policy-gradient 形式每个位置只利用 student 实际采样出的 token。为了利用更多 teacher 分布信息，同时降低 full-vocabulary distillation 的通信成本，论文还提出 top-k distillation 实现。</p>
+<p>对位置 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>，teacher 的 top-k token 集合为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi mathvariant="script">T</mi><mi>t</mi><mi>d</mi></msubsup><mo>=</mo><msub><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">K</mi></mrow><mi>k</mi></msub><mrow><mo fence="true">(</mo><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mo>⋅</mo><mi mathvariant="normal">∣</mi><mi>x</mi><mo separator="true">,</mo><msub><mi>y</mi><mrow><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\mathcal{T}^{d}_{t}
+=
+\mathrm{TopK}_{k}
+\left(
+\pi_{\phi_d}(\cdot|x,y_{&lt;t})
+\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1461em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathcal" style="margin-right:0.2542em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-2.453em;margin-left:-0.2542em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord"><span class="mord mathrm">TopK</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.242em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">⋅</span><span class="mord">∣</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;">)</span></span></span></span></span></span>
+<p>默认：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>k</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">k=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span></span>
+<p>Top-k distillation loss 为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi mathvariant="script">L</mi><mtext>MOPD</mtext><mrow><mi mathvariant="normal">T</mi><mi mathvariant="normal">o</mi><mi mathvariant="normal">p</mi><mi mathvariant="normal">K</mi></mrow></msubsup><mo stretchy="false">(</mo><mi>θ</mi><mo stretchy="false">)</mo><mo>=</mo><msub><mi mathvariant="double-struck">E</mi><mrow><mi>x</mi><mo separator="true">,</mo><mi>y</mi></mrow></msub><mrow><mo fence="true">[</mo><mfrac><mn>1</mn><mrow><mi mathvariant="normal">∣</mi><mi>y</mi><mi mathvariant="normal">∣</mi></mrow></mfrac><munder><mo>∑</mo><mi>t</mi></munder><munder><mo>∑</mo><mrow><mi>v</mi><mo>∈</mo><msubsup><mi mathvariant="script">T</mi><mi>t</mi><mi>d</mi></msubsup></mrow></munder><mrow><mo fence="true">[</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mi>log</mi><mo>⁡</mo><mfrac><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow><mrow><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow></mfrac><mo>−</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow><mo fence="true">]</mo></mrow></mrow><annotation encoding="application/x-tex">\mathcal{L}^{\mathrm{TopK}}_{\text{MOPD}}(\theta)
+=
+\mathbb{E}_{x,y}
+\left[
+\frac{1}{|y|}
+\sum_t
+\sum_{v\in\mathcal{T}^{d}_{t}}
+\left[
+\pi_{\theta}(v)
+\log
+\frac{\pi_{\theta}(v)}{\pi_{\phi_d}(v)}
+-
+\pi_{\theta}(v)
++
+\pi_{\phi_d}(v)
+\right]
+\right]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.2528em;vertical-align:-0.2935em;"></span><span class="mord"><span class="mord mathcal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9592em;"><span style="top:-2.4065em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">MOPD</span></span></span></span></span><span style="top:-3.1809em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">TopK</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2935em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.6579em;vertical-align:-1.608em;"></span><span class="mord"><span class="mord mathbb">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.05em;"><span style="top:-4.05em;"><span class="pstrut" style="height:5.6em;"></span><span style="width:0.667em;height:3.6em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.667em" height="3.6em" viewBox="0 0 667 3600"><path d="M403 1759 V84 H666 V0 H319 V1759 v0 v1759 v84 h347 v-84
+H403z M403 1759 V0 H319 V1759 v0 v1759 v84 h84z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.55em;"><span></span></span></span></span></span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.7454em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">v</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathcal mtight" style="margin-right:0.2542em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8408em;"><span style="top:-2.2095em;margin-left:-0.2542em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-2.8448em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2905em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.608em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">[</span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9721em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">]</span></span></span><span class="mclose"><span class="delimsizing mult"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.05em;"><span style="top:-4.05em;"><span class="pstrut" style="height:5.6em;"></span><span style="width:0.667em;height:3.6em;"><svg xmlns="http://www.w3.org/2000/svg" width="0.667em" height="3.6em" viewBox="0 0 667 3600"><path d="M347 1759 V0 H0 V84 H263 V1759 v0 v1759 H0 v84 H347z
+M347 1759 V0 H263 V1759 v0 v1759 h84z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.55em;"><span></span></span></span></span></span></span></span></span></span></span></span>
+<p>其中附加项：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>−</mo><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>π</mi><msub><mi>ϕ</mi><mi>d</mi></msub></msub><mo stretchy="false">(</mo><mi>v</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\pi_\theta(v)+\pi_{\phi_d}(v)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">ϕ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span></span>
+<p>用于修正 top-k 截断导致的 bias，使得在 top-k 范围内当 student 分布等于 teacher 分布时达到最优。</p>
+<hr>
+<h2 id="6-Teacher-Routing-与基础设施"><a href="#6-Teacher-Routing-与基础设施" class="headerlink" title="6. Teacher Routing 与基础设施"></a>6. Teacher Routing 与基础设施</h2><h3 id="6-1-Per-prompt-Routing"><a href="#6-1-Per-prompt-Routing" class="headerlink" title="6.1 Per-prompt Routing"></a>6.1 Per-prompt Routing</h3><p>MOPD 采用 per-prompt teacher routing。</p>
+<p>每条样本带有领域标签，例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">math → Math teacher</span><br><span class="line">instruction following → IF teacher</span><br><span class="line">software engineering → SWE teacher</span><br></pre></td></tr></table></figure>
+
+<p>student 生成 trajectory 后，系统根据 prompt domain 把该 trajectory 路由到对应 teacher。</p>
+<p>这种方式有两个重要含义：</p>
+<ol>
+<li>teacher 不需要对不属于自己领域的样本提供监督；</li>
+<li>能力整合发生在 policy space，而不是把多个 teacher 的权重强行融合。</li>
+</ol>
+<h3 id="6-2-Teacher-Prefill-Service"><a href="#6-2-Teacher-Prefill-Service" class="headerlink" title="6.2 Teacher Prefill Service"></a>6.2 Teacher Prefill Service</h3><p>Stage 3 需要 teacher 对 student trajectory 做 prefill。论文采用独立 teacher service 的方式：</p>
+<ol>
+<li>student sampler 持续生成 rollout；</li>
+<li>某个 rollout 完成后，异步请求对应 teacher；</li>
+<li>teacher 返回 token-level log-probabilities 或 top-k logits；</li>
+<li>prefill 计算和其他序列 sampling 重叠执行。</li>
+</ol>
+<p>论文报告：在实际部署中，teacher prefill 几乎没有可测量的 wall-clock overhead，因为这部分计算被 student rollout 的异步流程隐藏了。</p>
+<hr>
+<h2 id="7-实验设计"><a href="#7-实验设计" class="headerlink" title="7. 实验设计"></a>7. 实验设计</h2><h3 id="7-1-主实验模型"><a href="#7-1-主实验模型" class="headerlink" title="7.1 主实验模型"></a>7.1 主实验模型</h3><p>主实验使用：</p>
+<ul>
+<li><strong>Qwen3-30B-A3B-Base</strong></li>
+</ul>
+<p>先进行覆盖多个能力的 General SFT，得到 Stage-1 SFT checkpoint。所有 baseline 和 MOPD 均从该 checkpoint 出发，保证比较公平。</p>
+<h3 id="7-2-任务领域与评估集"><a href="#7-2-任务领域与评估集" class="headerlink" title="7.2 任务领域与评估集"></a>7.2 任务领域与评估集</h3><p>论文覆盖三个主要领域：</p>
+<table>
+<thead>
+<tr>
+<th>领域</th>
+<th>Benchmark</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Math</td>
+<td>AIME25, AIME26</td>
+</tr>
+<tr>
+<td>Instruction Following</td>
+<td>IFBench, IFEval</td>
+</tr>
+<tr>
+<td>Software Engineering</td>
+<td>SWE-bench Verified</td>
+</tr>
+</tbody></table>
+<h3 id="7-3-Normalized-Score"><a href="#7-3-Normalized-Score" class="headerlink" title="7.3 Normalized Score"></a>7.3 Normalized Score</h3><p>由于不同领域 benchmark 的提升空间不同，论文使用 normalized score 衡量能力继承程度。</p>
+<p>对于领域 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>：</p>
+<ul>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>s</mi><mi>d</mi><mi>s</mi></msubsup></mrow><annotation encoding="application/x-tex">s_d^s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9475em;vertical-align:-0.2831em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4169em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2831em;"><span></span></span></span></span></span></span></span></span></span>：SFT student 的分数；</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>s</mi><mi>d</mi><mi>t</mi></msubsup></mrow><annotation encoding="application/x-tex">s_d^t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0767em;vertical-align:-0.2831em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7936em;"><span style="top:-2.4169em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2831em;"><span></span></span></span></span></span></span></span></span></span>：对应领域 RL teacher 的分数；</li>
+<li><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>d</mi></msub></mrow><annotation encoding="application/x-tex">s_d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>：待评估模型的分数。</li>
+</ul>
+<p>定义：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mover accent="true"><mi>s</mi><mo>~</mo></mover><mi>d</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>s</mi><mi>d</mi></msub><mo>−</mo><msubsup><mi>s</mi><mi>d</mi><mi>s</mi></msubsup></mrow><mrow><msubsup><mi>s</mi><mi>d</mi><mi>t</mi></msubsup><mo>−</mo><msubsup><mi>s</mi><mi>d</mi><mi>s</mi></msubsup></mrow></mfrac></mrow><annotation encoding="application/x-tex">\tilde{s}_d
+=
+\frac{s_d-s_d^s}{s_d^t-s_d^s}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8179em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">s</span></span><span style="top:-3.35em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">~</span></span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3287em;vertical-align:-0.9873em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3414em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7754em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span><span style="top:-3.0448em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6462em;"><span style="top:-2.3987em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span><span style="top:-3.0448em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3013em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-2.4169em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2831em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9873em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span>
+<p>含义：</p>
+<ul>
+<li>0：等于 SFT student；</li>
+<li>1：等于领域 teacher；</li>
+<li>大于 1：超过 teacher；</li>
+<li>小于 0：低于 SFT student。</li>
+</ul>
+<p>总体 normalized score 是各领域 normalized score 的平均。</p>
+<hr>
+<h2 id="8-训练数据与参数设置"><a href="#8-训练数据与参数设置" class="headerlink" title="8. 训练数据与参数设置"></a>8. 训练数据与参数设置</h2><h3 id="8-1-Math"><a href="#8-1-Math" class="headerlink" title="8.1 Math"></a>8.1 Math</h3><ul>
+<li>SFT data：主要来自 Mixture-of-Thoughts dataset 的 math subset；</li>
+<li>RL data：从多个开源数据集收集和过滤，包括 BigMath、ORZ 等；</li>
+<li>最大序列长度：<strong>32,768</strong>。</li>
+</ul>
+<h3 id="8-2-Instruction-Following"><a href="#8-2-Instruction-Following" class="headerlink" title="8.2 Instruction Following"></a>8.2 Instruction Following</h3><ul>
+<li>SFT prompts：按 IFBench 方法构造；</li>
+<li>使用 gpt-oss-120b 蒸馏；</li>
+<li>RL data：按 IFBench recipe 合成；</li>
+<li>最大序列长度：<strong>32,768</strong>。</li>
+</ul>
+<h3 id="8-3-Software-Engineering"><a href="#8-3-Software-Engineering" class="headerlink" title="8.3 Software Engineering"></a>8.3 Software Engineering</h3><ul>
+<li>SFT data：从 R2E-Gym tasks 通过开源模型蒸馏；</li>
+<li>RL data：使用 R2E-Gym-Lite；</li>
+<li>最大序列长度：<strong>65,536</strong>；</li>
+<li>最大交互轮数：<strong>50 turns</strong>。</li>
+</ul>
+<h3 id="8-4-Per-domain-RL-设置"><a href="#8-4-Per-domain-RL-设置" class="headerlink" title="8.4 Per-domain RL 设置"></a>8.4 Per-domain RL 设置</h3><p>论文使用 on-policy GRPO，并配合 Dynamic Sampling。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>算法</td>
+<td align="right">on-policy GRPO</td>
+</tr>
+<tr>
+<td>learning rate</td>
+<td align="right"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">3\times10^{-6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td>Math batch size</td>
+<td align="right">144</td>
+</tr>
+<tr>
+<td>IF batch size</td>
+<td align="right">144</td>
+</tr>
+<tr>
+<td>SWE batch size</td>
+<td align="right">80</td>
+</tr>
+<tr>
+<td>rollouts per prompt</td>
+<td align="right">8</td>
+</tr>
+<tr>
+<td>Math &#x2F; IF 训练量</td>
+<td align="right">约 175K sequences</td>
+</tr>
+<tr>
+<td>SWE 训练量</td>
+<td align="right">约 150K sequences</td>
+</tr>
+</tbody></table>
+<p>Dynamic Sampling 的含义是：每次 rollout 生成的数据只用于一次梯度更新，然后丢弃，保证训练严格 on-policy。</p>
+<h3 id="8-5-Cascade-RL-设置"><a href="#8-5-Cascade-RL-设置" class="headerlink" title="8.5 Cascade RL 设置"></a>8.5 Cascade RL 设置</h3><ul>
+<li>与 per-domain RL 使用相同配置；</li>
+<li>训练顺序：<strong>IF → Math → SWE</strong>。</li>
+</ul>
+<h3 id="8-6-Mix-RL-设置"><a href="#8-6-Mix-RL-设置" class="headerlink" title="8.6 Mix-RL 设置"></a>8.6 Mix-RL 设置</h3><table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>learning rate</td>
+<td align="right"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">4\times10^{-6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td>batch size</td>
+<td align="right">256</td>
+</tr>
+<tr>
+<td>rollouts per prompt</td>
+<td align="right">8</td>
+</tr>
+<tr>
+<td>domain ratio</td>
+<td align="right">Math : IF : SWE &#x3D; 0.35 : 0.35 : 0.3</td>
+</tr>
+</tbody></table>
+<h3 id="8-7-MOPD-设置"><a href="#8-7-MOPD-设置" class="headerlink" title="8.7 MOPD 设置"></a>8.7 MOPD 设置</h3><table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dynamic Sampling</td>
+<td align="right">不使用</td>
+</tr>
+<tr>
+<td>batch size</td>
+<td align="right">2048</td>
+</tr>
+<tr>
+<td>rollouts per prompt</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>domain ratio</td>
+<td align="right">Math : IF : SWE &#x3D; 0.35 : 0.35 : 0.3</td>
+</tr>
+<tr>
+<td>policy-gradient advantage clip max</td>
+<td align="right">5</td>
+</tr>
+<tr>
+<td>top-k distillation 默认 k</td>
+<td align="right">64</td>
+</tr>
+</tbody></table>
+<h3 id="8-8-评估协议"><a href="#8-8-评估协议" class="headerlink" title="8.8 评估协议"></a>8.8 评估协议</h3><table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>评估方式</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AIME25 &#x2F; AIME26</td>
+<td>每题采样 32 次，报告 avg@32</td>
+</tr>
+<tr>
+<td>IFBench &#x2F; IFEval</td>
+<td>每题评估 1 次</td>
+</tr>
+<tr>
+<td>SWE-bench Verified</td>
+<td>每个 task 评估 1 次</td>
+</tr>
+</tbody></table>
+<p>解码设置：</p>
+<ul>
+<li>temperature &#x3D; <strong>1.0</strong>；</li>
+<li>不使用 top-p truncation；</li>
+<li>不使用 top-k truncation。</li>
+</ul>
+<hr>
+<h2 id="9-主实验结果"><a href="#9-主实验结果" class="headerlink" title="9. 主实验结果"></a>9. 主实验结果</h2><h3 id="9-1-Table-2：Qwen3-30B-A3B-多领域整合结果"><a href="#9-1-Table-2：Qwen3-30B-A3B-多领域整合结果" class="headerlink" title="9.1 Table 2：Qwen3-30B-A3B 多领域整合结果"></a>9.1 Table 2：Qwen3-30B-A3B 多领域整合结果</h3><div class="note-table" tabindex="0" role="region" aria-label="9.1 Table 2：Qwen3-30B-A3B 多领域整合结果">
+
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th align="right">AIME25</th>
+<th align="right">AIME26</th>
+<th align="right">IFBench</th>
+<th align="right">IFEval</th>
+<th align="right">SWE-bench Verified</th>
+<th align="right">Norm. score</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Student (SFT-only)</td>
+<td align="right">45.42</td>
+<td align="right">54.48</td>
+<td align="right">42.69</td>
+<td align="right">84.17</td>
+<td align="right">35.80</td>
+<td align="right">0.0000</td>
+</tr>
+<tr>
+<td>RL Teacher</td>
+<td align="right">54.79</td>
+<td align="right">63.65</td>
+<td align="right">78.40</td>
+<td align="right">95.50</td>
+<td align="right">51.20</td>
+<td align="right">1.0000</td>
+</tr>
+<tr>
+<td>Mix-RL</td>
+<td align="right">52.71</td>
+<td align="right">63.75</td>
+<td align="right">75.00</td>
+<td align="right">94.58</td>
+<td align="right">48.80</td>
+<td align="right">0.8818</td>
+</tr>
+<tr>
+<td>Cascade RL</td>
+<td align="right">48.54</td>
+<td align="right">61.88</td>
+<td align="right">77.11</td>
+<td align="right">95.80</td>
+<td align="right">47.80</td>
+<td align="right">0.7752</td>
+</tr>
+<tr>
+<td>Off-Policy Finetune</td>
+<td align="right">51.56</td>
+<td align="right">63.44</td>
+<td align="right">80.95</td>
+<td align="right">93.35</td>
+<td align="right">45.80</td>
+<td align="right">0.8241</td>
+</tr>
+<tr>
+<td>Param-Merge Avg.</td>
+<td align="right">47.81</td>
+<td align="right">59.58</td>
+<td align="right">53.74</td>
+<td align="right">88.79</td>
+<td align="right">39.60</td>
+<td align="right">0.3280</td>
+</tr>
+<tr>
+<td>Param-Merge Task Arith.</td>
+<td align="right">49.38</td>
+<td align="right">63.96</td>
+<td align="right">78.23</td>
+<td align="right">95.81</td>
+<td align="right">48.80</td>
+<td align="right">0.8574</td>
+</tr>
+<tr>
+<td><strong>MOPD</strong></td>
+<td align="right"><strong>51.46</strong></td>
+<td align="right"><strong>65.31</strong></td>
+<td align="right"><strong>77.89</strong></td>
+<td align="right">93.84</td>
+<td align="right"><strong>50.40</strong></td>
+<td align="right"><strong>0.9373</strong></td>
+</tr>
+<tr>
+<td>Δ(MOPD - RL Teacher)</td>
+<td align="right">-3.33</td>
+<td align="right">+1.66</td>
+<td align="right">-0.51</td>
+<td align="right">-1.66</td>
+<td align="right">-0.80</td>
+<td align="right">-0.0627</td>
+</tr>
+</tbody></table>
+</div>
+
+<hr>
+<h3 id="9-2-主要观察"><a href="#9-2-主要观察" class="headerlink" title="9.2 主要观察"></a>9.2 主要观察</h3><h4 id="观察-1：MOPD-总体最佳"><a href="#观察-1：MOPD-总体最佳" class="headerlink" title="观察 1：MOPD 总体最佳"></a>观察 1：MOPD 总体最佳</h4><p>MOPD normalized score 为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>0.9373</mn></mrow><annotation encoding="application/x-tex">0.9373</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.9373</span></span></span></span></span>
+<p>最强 baseline Mix-RL 为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>0.8818</mn></mrow><annotation encoding="application/x-tex">0.8818</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.8818</span></span></span></span></span>
+<p>提升：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mn>0.0555</mn></mrow><annotation encoding="application/x-tex">0.0555</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.0555</span></span></span></span></span>
+<p>即约 <strong>5.5 normalized-score points</strong>。</p>
+<h4 id="观察-2：MOPD-继承能力最均衡"><a href="#观察-2：MOPD-继承能力最均衡" class="headerlink" title="观察 2：MOPD 继承能力最均衡"></a>观察 2：MOPD 继承能力最均衡</h4><p>论文指出 MOPD 在三个领域的 normalized score 都落在约 <strong>0.91–0.95</strong>，range 仅约 <strong>0.044</strong>，是所有方法中最小的。</p>
+<p>这说明 MOPD 不只是平均分高，也更均衡地继承了多个 teacher 的能力。</p>
+<h4 id="观察-3：Cascade-RL-存在跨领域干扰"><a href="#观察-3：Cascade-RL-存在跨领域干扰" class="headerlink" title="观察 3：Cascade RL 存在跨领域干扰"></a>观察 3：Cascade RL 存在跨领域干扰</h4><p>Cascade RL 的总体 normalized score 只有 <strong>0.7752</strong>。</p>
+<p>论文分析指出：</p>
+<ul>
+<li>第一个训练的 IF 领域关闭了约 98% 的 teacher headroom；</li>
+<li>Math 领域只关闭约 57%；</li>
+<li>后续 SWE 阶段中，Math accuracy 出现退化。</li>
+</ul>
+<p>这说明顺序 RL 不能简单累积能力。</p>
+<h4 id="观察-4：Off-Policy-Finetune-转移不均衡"><a href="#观察-4：Off-Policy-Finetune-转移不均衡" class="headerlink" title="观察 4：Off-Policy Finetune 转移不均衡"></a>观察 4：Off-Policy Finetune 转移不均衡</h4><p>Off-Policy Finetune 的 normalized score 为 <strong>0.8241</strong>。</p>
+<p>它在 IF 上可超过 teacher，但在 SWE 上只关闭约 65% headroom。说明离线 teacher trajectory imitation 对不同任务的迁移效果差异明显。</p>
+<h4 id="观察-5：Param-Merge-对方法很敏感"><a href="#观察-5：Param-Merge-对方法很敏感" class="headerlink" title="观察 5：Param-Merge 对方法很敏感"></a>观察 5：Param-Merge 对方法很敏感</h4><ul>
+<li>简单平均：0.3280，非常差；</li>
+<li>Task Arithmetic：0.8574，明显更好；</li>
+<li>但仍低于 MOPD。</li>
+</ul>
+<p>这支持论文观点：参数空间融合并不稳定。</p>
+<hr>
+<h2 id="10-样本效率分析"><a href="#10-样本效率分析" class="headerlink" title="10. 样本效率分析"></a>10. 样本效率分析</h2><p>论文根据训练曲线指出：</p>
+<ul>
+<li>MOPD 在 IF 上约 <strong>25K IF samples</strong> 达到 teacher-level plateau；</li>
+<li>MOPD 在 SWE 上约 <strong>30K SWE samples</strong> 达到 teacher-level plateau；</li>
+<li>Mix-RL 需要完整 <strong>150K–180K per-domain sample budget</strong> 才能接近相似水平。</li>
+</ul>
+<p>论文将其归因于 MOPD 的 dense token-level supervision：</p>
+<ul>
+<li>RL reward 通常是 trajectory-level sparse signal；</li>
+<li>MOPD 每个 token 都有 teacher logprob 差值作为 dense advantage；</li>
+<li>因此训练方差更低、样本效率更高。</li>
+</ul>
+<hr>
+<h2 id="11-Ablation：Policy-gradient-vs-Top-k-Distillation"><a href="#11-Ablation：Policy-gradient-vs-Top-k-Distillation" class="headerlink" title="11. Ablation：Policy-gradient vs Top-k Distillation"></a>11. Ablation：Policy-gradient vs Top-k Distillation</h2><p>论文比较了两种 MOPD 实现：</p>
+<ol>
+<li>Policy-gradient form；</li>
+<li>Top-k distillation form，默认 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>64</mn></mrow><annotation encoding="application/x-tex">k=64</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span>。</li>
+</ol>
+<p>结果：</p>
+<table>
+<thead>
+<tr>
+<th>MOPD 实现</th>
+<th align="right">Norm. score</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Policy-gradient</td>
+<td align="right">0.937</td>
+</tr>
+<tr>
+<td>Top-k distillation</td>
+<td align="right">0.909</td>
+</tr>
+</tbody></table>
+<p>主要结论：</p>
+<ul>
+<li>Top-k 在 Math 上接近 policy-gradient；</li>
+<li>在 IF 和 SWE 上略差；</li>
+<li>same-origin teacher 设置下，两者训练曲线接近；</li>
+<li>初始 per-token reverse KL 约 <strong>0.04</strong>；</li>
+<li>entropy 稳定在约 <strong>0.30</strong>。</li>
+</ul>
+<p>论文认为：当 teacher 和 student 分布接近时，policy-gradient 形式已经足够稳定，top-k 并未带来明显额外收益。</p>
+<hr>
+<h2 id="12-Same-Origin-Teacher-稳定性分析"><a href="#12-Same-Origin-Teacher-稳定性分析" class="headerlink" title="12. Same-Origin Teacher 稳定性分析"></a>12. Same-Origin Teacher 稳定性分析</h2><p>MOPD 的一个重要结论是：<strong>teacher 与 student 必须分布接近，最好同源。</strong></p>
+<h3 id="12-1-实验设计"><a href="#12-1-实验设计" class="headerlink" title="12.1 实验设计"></a>12.1 实验设计</h3><p>论文用更强但异源的 Qwen3-235B-A22B 替换原本的 Math teacher：</p>
+<ul>
+<li>原本 Math teacher：Qwen3-30B-A3B same-origin RL teacher；</li>
+<li>替换 Math teacher：Qwen3-235B-A22B；</li>
+<li>其他 teacher、数据和超参数不变。</li>
+</ul>
+<h3 id="12-2-结果"><a href="#12-2-结果" class="headerlink" title="12.2 结果"></a>12.2 结果</h3><p>虽然 Qwen3-235B-A22B 的绝对数学能力更强，但 MOPD student 的 Math performance 反而下降。</p>
+<p>关键现象：</p>
+<table>
+<thead>
+<tr>
+<th>设置</th>
+<th align="right">初始 per-token KL</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>same-origin teacher</td>
+<td align="right">约 0.04</td>
+</tr>
+<tr>
+<td>external stronger teacher</td>
+<td align="right">约 0.19</td>
+</tr>
+</tbody></table>
+<p>即异源 teacher 的初始 KL 约为 same-origin 的 <strong>5 倍</strong>。</p>
+<h3 id="12-3-Policy-gradient-下的问题"><a href="#12-3-Policy-gradient-下的问题" class="headerlink" title="12.3 Policy-gradient 下的问题"></a>12.3 Policy-gradient 下的问题</h3><p>使用 policy-gradient form 时：</p>
+<ul>
+<li>Math accuracy 持续下降；</li>
+<li>entropy 从约 <strong>0.30</strong> 收缩到约 <strong>0.21</strong>；</li>
+<li>student policy 出现模式收缩。</li>
+</ul>
+<h3 id="12-4-Top-k-下的问题"><a href="#12-4-Top-k-下的问题" class="headerlink" title="12.4 Top-k 下的问题"></a>12.4 Top-k 下的问题</h3><p>使用 top-k form 时：</p>
+<ul>
+<li>训练在约 <strong>step 18</strong> 附近出现 catastrophic divergence；</li>
+<li>KL 和 entropy 出现剧烈震荡。</li>
+</ul>
+<h3 id="12-5-结论"><a href="#12-5-结论" class="headerlink" title="12.5 结论"></a>12.5 结论</h3><p>论文的重要结论是：</p>
+<blockquote>
+<p>Teacher 不是越强越好。MOPD 的稳定性依赖 teacher-student distribution alignment；same-origin teachers 是关键条件。</p>
+</blockquote>
+<hr>
+<h2 id="13-Multi-round-Student–Teacher-Evolution"><a href="#13-Multi-round-Student–Teacher-Evolution" class="headerlink" title="13. Multi-round Student–Teacher Evolution"></a>13. Multi-round Student–Teacher Evolution</h2><p>论文进一步探索 MOPD 是否可以多轮迭代。</p>
+<h3 id="13-1-实验流程"><a href="#13-1-实验流程" class="headerlink" title="13.1 实验流程"></a>13.1 实验流程</h3><ol>
+<li>执行 Iter-1 MOPD；</li>
+<li>以 Iter-1 MOPD student 作为新初始化；</li>
+<li>重新训练 Math 和 IF 的 RL teacher；</li>
+<li>再执行一轮 MOPD；</li>
+<li>SWE 在 Iter-2 中不训练新 teacher，也不蒸馏。</li>
+</ol>
+<h3 id="13-2-Table-4：多轮结果"><a href="#13-2-Table-4：多轮结果" class="headerlink" title="13.2 Table 4：多轮结果"></a>13.2 Table 4：多轮结果</h3><div class="note-table" tabindex="0" role="region" aria-label="13.2 Table 4：多轮结果">
+
+<table>
+<thead>
+<tr>
+<th>Round</th>
+<th align="right">AIME25</th>
+<th align="right">AIME26</th>
+<th align="right">IFBench</th>
+<th align="right">IFEval</th>
+<th align="right">SWE-bench Verified</th>
+<th align="right">Norm. score</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Iter 1 MOPD</td>
+<td align="right">51.46</td>
+<td align="right">65.31</td>
+<td align="right">77.89</td>
+<td align="right">93.84</td>
+<td align="right">50.40</td>
+<td align="right">0.937</td>
+</tr>
+<tr>
+<td>Iter 2 RL Teacher</td>
+<td align="right">54.27</td>
+<td align="right">65.52</td>
+<td align="right">81.46</td>
+<td align="right">95.65</td>
+<td align="right">50.40</td>
+<td align="right">1.030</td>
+</tr>
+<tr>
+<td>Iter 2 MOPD</td>
+<td align="right">53.44</td>
+<td align="right">64.90</td>
+<td align="right">79.76</td>
+<td align="right">95.44</td>
+<td align="right">50.20</td>
+<td align="right">0.986</td>
+</tr>
+</tbody></table>
+</div>
+
+<h3 id="13-3-结论"><a href="#13-3-结论" class="headerlink" title="13.3 结论"></a>13.3 结论</h3><ul>
+<li>Iter-2 RL Teacher normalized score 达到 <strong>1.030</strong>，比 Iter-1 MOPD 高 <strong>0.093</strong>；</li>
+<li>Iter-2 MOPD normalized score 达到 <strong>0.986</strong>，比 Iter-1 MOPD 高 <strong>0.049</strong>；</li>
+<li>SWE 分数从 50.40 到 50.20，仅小幅下降。</li>
+</ul>
+<p>这说明 MOPD pipeline 可以迭代吸收更强 teacher 的能力，而不是一次性方法。</p>
+<hr>
+<h2 id="14-工业规模实验：MiMo-V2-Flash"><a href="#14-工业规模实验：MiMo-V2-Flash" class="headerlink" title="14. 工业规模实验：MiMo-V2-Flash"></a>14. 工业规模实验：MiMo-V2-Flash</h2><p>论文还将 MOPD 用于工业级模型 <strong>MiMo-V2-Flash</strong>。</p>
+<ul>
+<li>参数规模：<strong>309B</strong>；</li>
+<li>覆盖领域：Math、Code、Instruction Following、SWE、Tool Use；</li>
+<li>teacher 均为 RL-trained。</li>
+</ul>
+<h3 id="14-1-Table-3：MiMo-V2-Flash-结果"><a href="#14-1-Table-3：MiMo-V2-Flash-结果" class="headerlink" title="14.1 Table 3：MiMo-V2-Flash 结果"></a>14.1 Table 3：MiMo-V2-Flash 结果</h3><div class="note-table" tabindex="0" role="region" aria-label="14.1 Table 3：MiMo-V2-Flash 结果">
+
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th align="right">AIME25</th>
+<th align="right">HMMT25</th>
+<th align="right">LCB</th>
+<th align="right">IFBench</th>
+<th align="right">SWE-Bench V.</th>
+<th align="right">τ²-Bench</th>
+<th align="right">τ²-Telecom</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Student</td>
+<td align="right">89.3</td>
+<td align="right">76.9</td>
+<td align="right">77.5</td>
+<td align="right">55.4</td>
+<td align="right">67.8</td>
+<td align="right">75.9</td>
+<td align="right">92.7</td>
+</tr>
+<tr>
+<td>Teacher</td>
+<td align="right">93.9</td>
+<td align="right">82.6</td>
+<td align="right">82.6</td>
+<td align="right">68.9</td>
+<td align="right">74.2</td>
+<td align="right">79.6</td>
+<td align="right">95.0</td>
+</tr>
+<tr>
+<td>MOPD</td>
+<td align="right">94.1</td>
+<td align="right">84.4</td>
+<td align="right">83.2</td>
+<td align="right">66.7</td>
+<td align="right">73.4</td>
+<td align="right">80.3</td>
+<td align="right">95.3</td>
+</tr>
+<tr>
+<td>Δ(MOPD - Teacher)</td>
+<td align="right">+0.2</td>
+<td align="right">+1.8</td>
+<td align="right">+0.6</td>
+<td align="right">-2.2</td>
+<td align="right">-0.8</td>
+<td align="right">+0.7</td>
+<td align="right">+0.3</td>
+</tr>
+</tbody></table>
+</div>
+
+<h3 id="14-2-观察"><a href="#14-2-观察" class="headerlink" title="14.2 观察"></a>14.2 观察</h3><p>MOPD 在多数 benchmark 上达到或超过 teacher：</p>
+<ul>
+<li>AIME25：+0.2；</li>
+<li>HMMT25：+1.8；</li>
+<li>LCB：+0.6；</li>
+<li>τ²-Bench：+0.7；</li>
+<li>τ²-Telecom：+0.3。</li>
+</ul>
+<p>低于 teacher 的指标：</p>
+<ul>
+<li>IFBench：-2.2；</li>
+<li>SWE-Bench Verified：-0.8。</li>
+</ul>
+<p>整体说明 MOPD 可以扩展到 309B 级工业模型，但也不能保证每个 benchmark 完全无损继承。</p>
+<hr>
+<h2 id="15-与-Nemotron-Cascade-2-中-MOPD-的关系"><a href="#15-与-Nemotron-Cascade-2-中-MOPD-的关系" class="headerlink" title="15. 与 Nemotron-Cascade 2 中 MOPD 的关系"></a>15. 与 Nemotron-Cascade 2 中 MOPD 的关系</h2><p>Nemotron-Cascade 2 也使用了 Multi-domain On-Policy Distillation，动机与 MOPD 论文相近：</p>
+<ul>
+<li>Cascade RL 按领域顺序训练，能降低多领域 RL 的工程复杂度；</li>
+<li>但随着 RL 环境增多，仍会出现 benchmark regression 和 capability drift；</li>
+<li>MOPD 被作为一个 stabilization point，用各领域最强中间 checkpoint 作为 teacher，恢复退化指标。</li>
+</ul>
+<p>Nemotron-Cascade 2 的 MOPD advantage 形式为：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>a</mi><mi>t</mi><mtext mathvariant="italic">MOPD</mtext></msubsup><mo>=</mo><mi>log</mi><mo>⁡</mo><msup><mi>π</mi><msub><mtext mathvariant="italic">domain</mtext><mi>i</mi></msub></msup><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo><mo>−</mo><mi>log</mi><mo>⁡</mo><msup><mi>π</mi><mtext mathvariant="italic">train</mtext></msup><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a_t^{\textit{MOPD}}
+=
+\log \pi^{\textit{domain}_i}(y_t|s_t)
+-
+\log \pi^{\textit{train}}(y_t|s_t)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1383em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord textit mtight">MOPD</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1491em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord textit mtight">domain</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3281em;"><span style="top:-2.357em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1218em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8718em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord textit mtight">train</span></span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<p>并使用 truncated importance weighting：</p>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>r</mi><mi>t</mi></msub><mo>=</mo><mfrac><mrow><msup><mi>π</mi><mtext mathvariant="italic">train</mtext></msup><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><mrow><msup><mi>π</mi><mtext mathvariant="italic">inf</mtext></msup><mo stretchy="false">(</mo><msub><mi>y</mi><mi>t</mi></msub><mi mathvariant="normal">∣</mi><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">r_t=
+\frac{\pi^{\textit{train}}(y_t|s_t)}
+{\pi^{\textit{inf}}(y_t|s_t)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4348em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.4988em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7751em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord textit mtight">inf</span></span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8218em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord textit mtight">train</span></span></span></span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">∣</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span>
+<span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>w</mi><mi>t</mi></msub><mo>=</mo><mrow><mi mathvariant="normal">s</mi><mi mathvariant="normal">g</mi></mrow><mo stretchy="false">[</mo><msub><mi>r</mi><mi>t</mi></msub><mo stretchy="false">]</mo><mo>⋅</mo><mn mathvariant="bold">1</mn><mo stretchy="false">[</mo><msub><mi>ϵ</mi><mrow><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub><mo>≤</mo><msub><mi>r</mi><mi>t</mi></msub><mo>≤</mo><msub><mi>ϵ</mi><mrow><mi>h</mi><mi>i</mi><mi>g</mi><mi>h</mi></mrow></msub><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">w_t=
+\mathrm{sg}[r_t]
+\cdot
+\mathbf{1}
+[\epsilon_{low}\le r_t\le \epsilon_{high}]</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0139em;">sg</span></span><span class="mopen">[</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathbf">1</span><span class="mopen">[</span><span class="mord"><span class="mord mathnormal">ϵ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.786em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">ϵ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">hi</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mord mathnormal mtight">h</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span></span>
+<p>其中主实验参数包括：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th align="right">设置</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>rollout size</td>
+<td align="right">4</td>
+</tr>
+<tr>
+<td>prompts per update</td>
+<td align="right">128</td>
+</tr>
+<tr>
+<td>effective batch size</td>
+<td align="right">512 responses</td>
+</tr>
+<tr>
+<td>learning rate</td>
+<td align="right"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>6</mn></mrow></msup></mrow><annotation encoding="application/x-tex">2\times10^{-6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td>warm-up</td>
+<td align="right">前 30 steps</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ϵ</mi><mrow><mi>l</mi><mi>o</mi><mi>w</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\epsilon_{low}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">ϵ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">o</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td align="right">0.5</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ϵ</mi><mrow><mi>h</mi><mi>i</mi><mi>g</mi><mi>h</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\epsilon_{high}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">ϵ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">hi</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mord mathnormal mtight">h</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></td>
+<td align="right">2.0</td>
+</tr>
+<tr>
+<td>收敛步数</td>
+<td align="right">通常 40–50 steps</td>
+</tr>
+</tbody></table>
+<p>这说明 MOPD 已经从单篇论文方法，发展成多份 frontier model 技术报告中的后训练稳定化组件。</p>
+<hr>
+<h2 id="16-论文的重要结论"><a href="#16-论文的重要结论" class="headerlink" title="16. 论文的重要结论"></a>16. 论文的重要结论</h2><h3 id="16-1-MOPD-是一种-policy-space-capability-integration-方法"><a href="#16-1-MOPD-是一种-policy-space-capability-integration-方法" class="headerlink" title="16.1 MOPD 是一种 policy-space capability integration 方法"></a>16.1 MOPD 是一种 policy-space capability integration 方法</h3><p>它不是：</p>
+<ul>
+<li>把 teacher 权重合并；</li>
+<li>把 teacher 输出离线蒸馏；</li>
+<li>把所有 RL reward 混合训练。</li>
+</ul>
+<p>而是：</p>
+<blockquote>
+<p>student 在自己的 rollout 上，按领域接受 teacher 的逐 token 分布监督。</p>
+</blockquote>
+<h3 id="16-2-Dense-token-level-supervision-是样本效率关键"><a href="#16-2-Dense-token-level-supervision-是样本效率关键" class="headerlink" title="16.2 Dense token-level supervision 是样本效率关键"></a>16.2 Dense token-level supervision 是样本效率关键</h3><p>MOPD 比 RL 更高效的核心原因是：</p>
+<ul>
+<li>RL reward 通常是 response-level；</li>
+<li>MOPD 的每个 token 都有 teacher logprob 差值；</li>
+<li>因此训练信号更密集，方差更低。</li>
+</ul>
+<h3 id="16-3-同源-teacher-比强-teacher-更重要"><a href="#16-3-同源-teacher-比强-teacher-更重要" class="headerlink" title="16.3 同源 teacher 比强 teacher 更重要"></a>16.3 同源 teacher 比强 teacher 更重要</h3><p>异源强 teacher 可能因为 distribution mismatch 导致训练失败。论文中的 Qwen3-235B-A22B 替换实验是非常重要的负结果。</p>
+<h3 id="16-4-MOPD-可以支持工业化并行后训练"><a href="#16-4-MOPD-可以支持工业化并行后训练" class="headerlink" title="16.4 MOPD 可以支持工业化并行后训练"></a>16.4 MOPD 可以支持工业化并行后训练</h3><p>MOPD 使得：</p>
+<ul>
+<li>各领域 teacher 独立训练；</li>
+<li>各团队独立调参；</li>
+<li>最后统一整合；</li>
+<li>单个领域失败不会阻塞整个多领域后训练。</li>
+</ul>
+<h3 id="16-5-MOPD-仍不能完全无损继承所有-teacher"><a href="#16-5-MOPD-仍不能完全无损继承所有-teacher" class="headerlink" title="16.5 MOPD 仍不能完全无损继承所有 teacher"></a>16.5 MOPD 仍不能完全无损继承所有 teacher</h3><p>Qwen3-30B-A3B 上 normalized score 为 0.9373，低于 teacher 1.0；MiMo-V2-Flash 上 IFBench 和 SWE-Bench 仍有小幅 regression。</p>
+<p>因此 MOPD 是强能力整合方法，但不是完美无损压缩&#x2F;融合方法。</p>
+<hr>
+<h2 id="17-局限性"><a href="#17-局限性" class="headerlink" title="17. 局限性"></a>17. 局限性</h2><h3 id="17-1-对-same-origin-假设依赖较强"><a href="#17-1-对-same-origin-假设依赖较强" class="headerlink" title="17.1 对 same-origin 假设依赖较强"></a>17.1 对 same-origin 假设依赖较强</h3><p>MOPD 稳定性高度依赖 teacher 与 student 分布接近。</p>
+<p>如果直接使用更强但异源的外部 teacher，可能出现：</p>
+<ul>
+<li>KL 过大；</li>
+<li>entropy collapse；</li>
+<li>accuracy 下降；</li>
+<li>top-k divergence。</li>
+</ul>
+<h3 id="17-2-需要训练多个强-teacher"><a href="#17-2-需要训练多个强-teacher" class="headerlink" title="17.2 需要训练多个强 teacher"></a>17.2 需要训练多个强 teacher</h3><p>MOPD 是能力整合方法，不是能力创造方法。它需要先有强领域 teacher。</p>
+<p>这意味着：</p>
+<ul>
+<li>前期 RL teacher 训练成本仍然很高；</li>
+<li>每个领域都需要数据、reward、验证器和训练 pipeline。</li>
+</ul>
+<h3 id="17-3-依赖清晰的领域路由"><a href="#17-3-依赖清晰的领域路由" class="headerlink" title="17.3 依赖清晰的领域路由"></a>17.3 依赖清晰的领域路由</h3><p>论文默认每个 prompt 有明确领域标签。</p>
+<p>但真实任务中可能存在：</p>
+<ul>
+<li>多领域混合 prompt；</li>
+<li>模糊领域；</li>
+<li>新领域；</li>
+<li>需要多个 teacher 同时监督的 prompt。</li>
+</ul>
+<p>论文没有充分展开复杂 routing 或 multi-teacher aggregation 问题。</p>
+<h3 id="17-4-Teacher-prefill-基础设施复杂"><a href="#17-4-Teacher-prefill-基础设施复杂" class="headerlink" title="17.4 Teacher prefill 基础设施复杂"></a>17.4 Teacher prefill 基础设施复杂</h3><p>虽然论文说 teacher prefill 几乎不增加 wall-clock overhead，但实际系统仍需要：</p>
+<ul>
+<li>多 teacher serving；</li>
+<li>异步通信；</li>
+<li>GPU&#x2F;显存调度；</li>
+<li>rollout 与 prefill 的 pipeline overlap；</li>
+<li>fault tolerance。</li>
+</ul>
+<p>这对小规模训练环境可能是门槛。</p>
+<h3 id="17-5-多轮-MOPD-仍需更多验证"><a href="#17-5-多轮-MOPD-仍需更多验证" class="headerlink" title="17.5 多轮 MOPD 仍需更多验证"></a>17.5 多轮 MOPD 仍需更多验证</h3><p>论文展示了 Iter-2 的结果，但多轮扩展到更多领域、更多轮次是否稳定，还需要进一步验证。</p>
+<hr>
+<h2 id="18-重要推论与后续研究方向"><a href="#18-重要推论与后续研究方向" class="headerlink" title="18. 重要推论与后续研究方向"></a>18. 重要推论与后续研究方向</h2><p>以下推论不是论文直接证明的结论，而是基于论文机制和实验结果可以自然推出的后续方向。</p>
+<h3 id="18-1-Teacher-selection-可能比-loss-形式更关键"><a href="#18-1-Teacher-selection-可能比-loss-形式更关键" class="headerlink" title="18.1 Teacher selection 可能比 loss 形式更关键"></a>18.1 Teacher selection 可能比 loss 形式更关键</h3><p>MOPD 的同源 teacher 实验说明：如果 teacher-student 分布差太大，即使 teacher 更强，训练也可能失败。</p>
+<p>因此后续 MOPD 系统可能需要研究：</p>
+<ul>
+<li>teacher 与 student 的 KL threshold；</li>
+<li>teacher compatibility metric；</li>
+<li>teacher selection &#x2F; teacher filtering；</li>
+<li>teacher warm-start 或 teacher alignment；</li>
+<li>off-policy cold start 后再 on-policy distillation。</li>
+</ul>
+<h3 id="18-2-Routing-可能成为-MOPD-的核心扩展点"><a href="#18-2-Routing-可能成为-MOPD-的核心扩展点" class="headerlink" title="18.2 Routing 可能成为 MOPD 的核心扩展点"></a>18.2 Routing 可能成为 MOPD 的核心扩展点</h3><p>当前 MOPD 使用简单 domain label routing。未来可能需要：</p>
+<ul>
+<li>learned router；</li>
+<li>mixture-of-teachers routing；</li>
+<li>uncertainty-based routing；</li>
+<li>token-level routing；</li>
+<li>prompt decomposition 后分段路由。</li>
+</ul>
+<p>这对于跨领域 prompt 尤其重要。</p>
+<h3 id="18-3-多-teacher-冲突需要更系统的处理"><a href="#18-3-多-teacher-冲突需要更系统的处理" class="headerlink" title="18.3 多 teacher 冲突需要更系统的处理"></a>18.3 多 teacher 冲突需要更系统的处理</h3><p>当前 MOPD 主要通过 per-prompt routing 避免同一样本多个 teacher 直接冲突。但当一个 prompt 需要多个 teacher 共同监督时，仍需要额外方法，例如：</p>
+<ul>
+<li>teacher weight scheduling；</li>
+<li>product-of-experts aggregation；</li>
+<li>confidence-based teacher weighting；</li>
+<li>multi-objective gradient methods；</li>
+<li>replay &#x2F; KL-to-previous-teacher。</li>
+</ul>
+<h3 id="18-4-MOPD-可能成为-Cascade-RL-的标准稳定化阶段"><a href="#18-4-MOPD-可能成为-Cascade-RL-的标准稳定化阶段" class="headerlink" title="18.4 MOPD 可能成为 Cascade RL 的标准稳定化阶段"></a>18.4 MOPD 可能成为 Cascade RL 的标准稳定化阶段</h3><p>Nemotron-Cascade 2 和 MOPD 论文都说明：顺序多阶段 RL 会出现 benchmark regression，MOPD 可以作为恢复和重平衡阶段。</p>
+<p>因此未来大模型后训练可能形成：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br></pre></td><td class="code"><pre><span class="line">SFT</span><br><span class="line">→ per-domain RL specialists</span><br><span class="line">→ MOPD integration</span><br><span class="line">→ new RL specialists</span><br><span class="line">→ MOPD integration</span><br><span class="line">→ ...</span><br></pre></td></tr></table></figure>
+
+<p>即 iterative specialist training + MOPD consolidation。</p>
+<h3 id="18-5-Dense-token-level-advantage-可能替代部分-RL-reward-工程"><a href="#18-5-Dense-token-level-advantage-可能替代部分-RL-reward-工程" class="headerlink" title="18.5 Dense token-level advantage 可能替代部分 RL reward 工程"></a>18.5 Dense token-level advantage 可能替代部分 RL reward 工程</h3><p>MOPD 的样本效率说明，teacher logprob gap 可以提供比 sparse reward 更稳定的训练信号。</p>
+<p>未来可能出现：</p>
+<ul>
+<li>reward model + teacher OPD 混合；</li>
+<li>ORM &#x2F; GRM reward 与 MOPD advantage 结合；</li>
+<li>用 teacher disagreement 识别不确定样本；</li>
+<li>用 OPD 做 RL 后的稳定化和压缩。</li>
+</ul>
+<h3 id="18-6-MOPD-的-evaluation-不应只看平均分"><a href="#18-6-MOPD-的-evaluation-不应只看平均分" class="headerlink" title="18.6 MOPD 的 evaluation 不应只看平均分"></a>18.6 MOPD 的 evaluation 不应只看平均分</h3><p>论文使用 normalized score 和 per-domain headroom closure，是较好的评估方式。</p>
+<p>后续多能力整合应关注：</p>
+<ul>
+<li>每个领域是否接近 teacher；</li>
+<li>领域间 range 是否小；</li>
+<li>是否存在某个领域被牺牲；</li>
+<li>是否超过 SFT baseline；</li>
+<li>是否出现能力 regression；</li>
+<li>teacher 能力是否被均衡继承。</li>
+</ul>
+<hr>
+<h2 id="19-我的理解总结"><a href="#19-我的理解总结" class="headerlink" title="19. 我的理解总结"></a>19. 我的理解总结</h2><p>MOPD 的核心贡献不是提出一个复杂的新 loss，而是提出了一套更合理的后训练组织方式：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">先让各领域 teacher 独立达到局部最优，</span><br><span class="line">再用 student on-policy rollout + token-level teacher feedback，</span><br><span class="line">把这些能力在 policy space 中整合起来。</span><br></pre></td></tr></table></figure>
+
+<p>它的重要性在于：</p>
+<ol>
+<li>解决了 Mix-RL 的跨领域 reward 干扰；</li>
+<li>解决了 Cascade RL 的顺序遗忘和训练串行问题；</li>
+<li>解决了 Off-Policy Finetune 的 exposure bias；</li>
+<li>避免了 Param-Merge 的权重空间冲突；</li>
+<li>提供了更适合工业大模型后训练的并行开发范式。</li>
+</ol>
+<p>但它的边界也很清楚：</p>
+<ul>
+<li>teacher 必须足够强；</li>
+<li>teacher 最好同源；</li>
+<li>prompt 需要可路由；</li>
+<li>teacher serving 有工程成本；</li>
+<li>仍可能有小幅能力损失。</li>
+</ul>
+<p>总体上，MOPD 是一篇把 <strong>on-policy distillation</strong> 从单 teacher 蒸馏扩展到 <strong>多领域能力整合</strong> 的代表性论文，也可能是后续 frontier model post-training 中非常重要的一类基础组件。</p>
+<hr>
+<h2 id="20-参考链接"><a href="#20-参考链接" class="headerlink" title="20. 参考链接"></a>20. 参考链接</h2><ul>
+<li>MOPD arXiv abstract: <a target="_blank" rel="noopener" href="https://arxiv.org/abs/2606.30406">https://arxiv.org/abs/2606.30406</a></li>
+<li>MOPD arXiv HTML: <a target="_blank" rel="noopener" href="https://arxiv.org/html/2606.30406v1">https://arxiv.org/html/2606.30406v1</a></li>
+<li>Nemotron-Cascade 2: <a target="_blank" rel="noopener" href="https://arxiv.org/html/2603.19220v2">https://arxiv.org/html/2603.19220v2</a></li>
+</ul>
+</div>
+      
+        <ul class="article-tags" aria-label="文章标签">
+          <li><a href="/tags/%E6%A8%A1%E5%9E%8B%E5%90%8E%E8%AE%AD%E7%BB%83/"># 模型后训练</a></li>
+        </ul>
+      
+      
+        <nav class="article-neighbors" aria-label="相邻文章">
+          <a href="/2026/09/12/diffusion-models-from-ddpm-to-video/"><span>← 较新文章</span>扩散模型入门：从 DDPM 去噪到视频扩散</a>
+          <a href="/2026/08/10/on-policy-distillation-notes/"><span>较早文章 →</span>在线策略蒸馏（OPD）笔记：原理、KL 目标与训练流程</a>
+        </nav>
+      
+    </div>
+  </div>
+</article>
+
+<script defer src="/js/article-toc.js"></script>
+</main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
+        <div class="site-visits">
+          <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
+          <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
+        </div>
+      </div>
+      <div class="profile-links">
+  <a target="_blank" rel="noopener" href="https://github.com/William-Seven">GitHub <span aria-hidden="true">↗</span></a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/in/chenyang-zhang-836259428/">LinkedIn <span aria-hidden="true">↗</span></a>
+  <a href="mailto:zhang.william@u.nus.edu">邮箱 <span aria-hidden="true">↗</span></a>
+</div>
+
+    </div>
+  </footer>
+  <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <script defer src="/js/back-to-top.js"></script>
+  <script defer src="/js/vercount.js"></script>
+</body>
+</html>
