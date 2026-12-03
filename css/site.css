@@ -42,6 +42,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: 1rem; }
+html:has(.language-switch) { scrollbar-gutter: stable; }
 body {
   margin: 0;
   background: var(--surface);
@@ -110,6 +111,10 @@ main { min-height: 65vh; }
   font-size: .92rem;
   text-decoration: none;
 }
+.site-nav:has(.language-switch) > a {
+  flex: 0 0 3.125rem;
+  justify-content: center;
+}
 .site-nav > a:hover, .site-nav > a[aria-current] { color: var(--accent); }
 .site-nav > a[aria-current] { font-weight: 700; }
 .site-nav > a[aria-current]::after {
@@ -168,7 +173,16 @@ main { min-height: 65vh; }
   white-space: nowrap;
   cursor: pointer;
 }
+.header-inner:has(.language-switch) .theme-toggle {
+  flex-shrink: 0;
+  inline-size: 7rem;
+  justify-content: center;
+}
 .theme-toggle[hidden] { display: none; }
+.header-inner:has(.language-switch) .theme-toggle[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
 .theme-toggle:hover { border-color: var(--accent-border); background: var(--tint); }
 .theme-icon { font-size: 1.12rem; line-height: 1; }
 .theme-icon::before { content: "☾"; }
@@ -800,6 +814,8 @@ html:lang(en) .hero h1 {
     column-gap: clamp(.55rem, 3vw, .9rem);
     margin-inline-start: 0;
   }
+  .site-nav:has(.language-switch) { column-gap: .4rem; }
+  .site-nav .language-option { padding-inline: .45rem; }
   .theme-toggle { grid-column: 2; grid-row: 1; }
   .hero-intro { margin-top: 1rem; }
   .hero-actions { gap: .35rem .9rem; margin-top: 1.25rem; }
