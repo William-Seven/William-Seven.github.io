@@ -571,7 +571,7 @@ html:lang(en) .hero h1 {
 .article-heading h1 { color: var(--accent); margin-top: .65rem; font-size: clamp(1.6rem, 3.2vw, 2.25rem); line-height: 1.4; text-wrap: balance; }
 .article-meta { margin-top: 1rem; }
 .article-description { margin-top: 1rem; color: var(--muted); }
-.article-grid { display: grid; gap: 2rem 3rem; padding-top: clamp(1.35rem, 3vw, 2rem); }
+.article-grid { display: grid; gap: 2rem 3rem; padding-top: clamp(1rem, 2.25vw, 1.5rem); }
 .article-grid.with-toc { grid-template-columns: minmax(0, 1fr) 17rem; }
 .with-toc .reading { grid-area: 1 / 1; }
 .article-toc {
@@ -662,14 +662,16 @@ html:lang(en) .hero h1 {
 .prose h3 { font-size: 1.18rem; }
 .prose :is(h4, h5, h6) { font-size: 1.04rem; }
 .article-page .prose :where(h1, h2, h3, h4, h5, h6):not(:first-child) {
-  margin-block: 1.35em .45em;
+  margin-block: 1.35em .28em;
 }
-.article-page .prose :where(h1, h2, h3, h4, h5, h6):first-child { margin-block-end: .45em; }
+.article-page .prose :where(h1, h2, h3, h4, h5, h6):first-child { margin-block-end: .28em; }
 .prose p { margin: 0 0 1em; }
 .article-page .prose p { margin-block-end: .7em; }
 .article-page .prose :is(ul, ol) { margin-block: .65em; }
 .prose ul, .prose ol { padding-inline-start: 1.65em; }
 .prose li { margin-block: .2em; }
+.article-page .prose ul > li::marker { font-size: .75em; }
+.note-bullet { font-size: .62em; vertical-align: .14em; }
 .prose blockquote {
   margin: var(--prose-block-gap, 1.4rem) 0;
   padding: .7rem 1rem;
