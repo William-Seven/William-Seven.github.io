@@ -1,0 +1,204 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
+  <title>大模型数值精度笔记：混合精度训练与低比特量化 · William</title>
+  <link rel="canonical" href="https://william-seven.github.io/2025/11/10/llm-numeric-precision-and-quantization/">
+  
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
+  <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
+  <meta name="description" content="对照 FP32、BF16、FP16、FP8、INT8 和 INT4&#x2F;NF4 的位宽、范围与精度，梳理混合精度训练中的分工和损失缩放，并给出推理量化的速答模板。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="大模型数值精度笔记：混合精度训练与低比特量化">
+<meta property="og:url" content="https://william-seven.github.io/2025/11/10/llm-numeric-precision-and-quantization/">
+<meta property="og:site_name" content="William">
+<meta property="og:description" content="对照 FP32、BF16、FP16、FP8、INT8 和 INT4&#x2F;NF4 的位宽、范围与精度，梳理混合精度训练中的分工和损失缩放，并给出推理量化的速答模板。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2025-11-09T16:00:00.000Z">
+<meta property="article:author" content="William">
+<meta property="article:tag" content="模型后训练">
+<meta property="article:tag" content="机器学习基础">
+<meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/css/site.css?v=96ed6d5bf0dd">
+  
+<meta name="generator" content="Hexo 7.0.0"></head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
+      <nav class="site-nav" aria-label="主导航">
+        
+          <a href="/">首页</a>
+        
+          <a href="/blog/" aria-current="true">博客</a>
+        
+          <a href="/about/">关于</a>
+        
+        
+      </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<article class="wrap article-page">
+  <header class="article-heading">
+    <a class="back-link" href="/blog/">← 所有文章</a>
+    <h1>大模型数值精度笔记：混合精度训练与低比特量化</h1>
+    <div class="article-meta">
+      <time class="post-date" datetime="2025-11-09T16:00:00.000Z">2025.11.10</time>
+      
+      
+        <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
+      
+      <span class="visit-counter" data-visit-count="page_pv" hidden>浏览 <span></span> 次</span>
+    </div>
+    <p class="article-description">对照 FP32、BF16、FP16、FP8、INT8 和 INT4/NF4 的位宽、范围与精度，梳理混合精度训练中的分工和损失缩放，并给出推理量化的速答模板。</p>
+  </header>
+  <div class="article-grid with-toc">
+    
+      <aside class="article-toc">
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
+          <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E5%B8%B8%E8%A7%81%E6%95%B0%E5%80%BC%E6%A0%BC%E5%BC%8F%E4%B8%80%E8%A7%88%EF%BC%88%E4%BD%8D%E5%AE%BD%E3%80%81%E8%8C%83%E5%9B%B4%E3%80%81%E7%B2%BE%E5%BA%A6%EF%BC%89"><span class="toc-text">1. 常见数值格式一览（位宽、范围、精度）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E8%AE%AD%E7%BB%83%E9%98%B6%E6%AE%B5%EF%BC%9A%E5%90%84%E7%B2%BE%E5%BA%A6%E5%A6%82%E4%BD%95%E5%88%86%E5%B7%A5%EF%BC%9F"><span class="toc-text">2. 训练阶段：各精度如何分工？</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E2%80%9C%E6%B7%B7%E5%90%88%E7%B2%BE%E5%BA%A6%E8%AE%AD%E7%BB%83%E2%80%9D%EF%BC%88Mixed-Precision-Training-MPT%EF%BC%89"><span class="toc-text">2.1 “混合精度训练”（Mixed Precision Training, MPT）</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#FP16-vs-BF16%EF%BC%88%E8%AE%AD%E7%BB%83%EF%BC%89"><span class="toc-text">FP16 vs BF16（训练）</span></a></li></ol></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-%E9%9D%A2%E8%AF%95-%E7%99%BD%E6%9D%BF%E9%80%9F%E7%AD%94%E6%A8%A1%E6%9D%BF%EF%BC%8860-%E7%A7%92%EF%BC%89"><span class="toc-text">6) 面试&#x2F;白板速答模板（60 秒）</span></a></li></ol></nav>
+        </details>
+      </aside>
+    
+    <div class="reading">
+      <div class="prose"><h2 id="1-常见数值格式一览（位宽、范围、精度）"><a href="#1-常见数值格式一览（位宽、范围、精度）" class="headerlink" title="1. 常见数值格式一览（位宽、范围、精度）"></a>1. 常见数值格式一览（位宽、范围、精度）</h2><div class="note-table" tabindex="0" role="region" aria-label="常见数值格式对照表">
+
+<table>
+<thead>
+<tr>
+<th>格式</th>
+<th align="right">位宽</th>
+<th align="right">指数位</th>
+<th align="right">尾数位</th>
+<th>动态范围（数量级）</th>
+<th>精度</th>
+<th>核心特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>FP32</strong></td>
+<td align="right">32</td>
+<td align="right">8</td>
+<td align="right">23</td>
+<td>非常大</td>
+<td>高</td>
+<td>训练“金标准”，慢&#x2F;占显存大</td>
+</tr>
+<tr>
+<td><strong>BF16</strong></td>
+<td align="right">16</td>
+<td align="right">8</td>
+<td align="right">7</td>
+<td><strong>与 FP32 近似</strong></td>
+<td>中</td>
+<td>大范围+较粗精度，<strong>训练稳</strong>，常不需损失缩放</td>
+</tr>
+<tr>
+<td><strong>FP16</strong></td>
+<td align="right">16</td>
+<td align="right">5</td>
+<td align="right">10</td>
+<td>中等</td>
+<td>中高</td>
+<td>精度细但<strong>范围窄</strong>，易溢出&#x2F;下溢，常需<strong>损失缩放</strong></td>
+</tr>
+<tr>
+<td><strong>FP8</strong></td>
+<td align="right">8</td>
+<td align="right">4&#x2F;5</td>
+<td align="right">3&#x2F;2</td>
+<td>小&#x2F;中</td>
+<td>低</td>
+<td>Hopper&#x2F;H200 支持，<strong>训练推理皆可作算子精度</strong>（需校准&#x2F;缩放）</td>
+</tr>
+<tr>
+<td><strong>INT8</strong></td>
+<td align="right">8</td>
+<td align="right">–</td>
+<td align="right">–</td>
+<td>有符号[-128,127]</td>
+<td>低</td>
+<td>量化后推理主力；训练中常作<strong>激活&#x2F;权重量化</strong>或<strong>优化器状态低比特</strong></td>
+</tr>
+<tr>
+<td><strong>INT4&#x2F;NF4</strong></td>
+<td align="right">4</td>
+<td align="right">–</td>
+<td align="right">–</td>
+<td>极小</td>
+<td>很低</td>
+<td>训练：<strong>QLoRA</strong>（基座权重 4bit）；推理：超低显存、需精心校准</td>
+</tr>
+</tbody></table>
+</div>
+
+<p>记忆法：<strong>BF16 的“B”是“更大的范围（Big exponent）”，FP16 的“F”是“更细的分辨率（Fine mantissa）”。</strong></p>
+<h2 id="2-训练阶段：各精度如何分工？"><a href="#2-训练阶段：各精度如何分工？" class="headerlink" title="2. 训练阶段：各精度如何分工？"></a>2. 训练阶段：各精度如何分工？</h2><h3 id="2-1-“混合精度训练”（Mixed-Precision-Training-MPT）"><a href="#2-1-“混合精度训练”（Mixed-Precision-Training-MPT）" class="headerlink" title="2.1 “混合精度训练”（Mixed Precision Training, MPT）"></a>2.1 “混合精度训练”（Mixed Precision Training, MPT）</h3><p>现实里很少“全 16 位”。常见做法：</p>
+<ul>
+<li><strong>权重&#x2F;前向&#x2F;反向的张量</strong>：FP16 或 BF16（利用 Tensor Cores 加速、显存减半）</li>
+<li><strong>优化器状态（m&#x2F;v）与主权重</strong>：<strong>FP32</strong>（保证累加稳定与小步更新不被量化吞没）</li>
+<li><strong>反向的损失缩放（Loss Scaling）</strong>：<ul>
+<li><strong>FP16 必备</strong>（静态或动态）以避免梯度下溢为 0；</li>
+<li><strong>BF16 通常不需要</strong>（范围大，不易溢&#x2F;下溢）。</li>
+</ul>
+</li>
+</ul>
+<h4 id="FP16-vs-BF16（训练）"><a href="#FP16-vs-BF16（训练）" class="headerlink" title="FP16 vs BF16（训练）"></a>FP16 vs BF16（训练）</h4><ul>
+<li><strong>FP16</strong>：尾数精度更细，<strong>但指数位少 → 易溢出&#x2F;下溢</strong>。需要 <code>GradScaler</code>（PyTorch AMP），稍微增加实现复杂度。</li>
+<li><strong>BF16</strong>：与 FP32 同等指数位，<strong>稳定性强</strong>，通常无需损失缩放；在 A100&#x2F;H100 上速度接近或优于 FP16 的 AMP 实操体验。</li>
+</ul>
+<p><strong>工程推荐（SFT&#x2F;LoRA 常见）</strong>：<br><strong>优先 BF16</strong>（如果硬件支持，如 A100&#x2F;H100、MI300）；<br>仅当不支持 BF16 时，<strong>再用 FP16 + 动态损失缩放</strong>。</p>
+<h2 id="6-面试-白板速答模板（60-秒）"><a href="#6-面试-白板速答模板（60-秒）" class="headerlink" title="6) 面试&#x2F;白板速答模板（60 秒）"></a>6) 面试&#x2F;白板速答模板（60 秒）</h2><p>训练里我们通常用<strong>混合精度</strong>：前向&#x2F;反向用 <strong>FP16 或 BF16</strong>，优化器状态和主权重用 <strong>FP32</strong>。<br><strong>BF16</strong> 指数与 FP32 一样，<strong>更抗溢出</strong>，一般不需要损失缩放；<strong>FP16</strong> 精度细但范围小，需要<strong>动态损失缩放</strong>。<br>推理侧我们多用<strong>量化</strong>（INT8&#x2F;INT4），尤其权重和 KV cache 量化来省内存、提吞吐；质量取决于校准方法（如 AWQ、GPTQ、SmoothQuant）。<br>总之：<strong>训练优先 BF16 混合精度，推理按资源选择 W8A8&#x2F;KV8 或更低位方案；极低显存时用 QLoRA（4bit 基座 + 16bit 适配器）</strong>。</p>
+</div>
+      
+        <ul class="article-tags" aria-label="文章标签">
+          <li><a href="/tags/%E6%A8%A1%E5%9E%8B%E5%90%8E%E8%AE%AD%E7%BB%83/"># 模型后训练</a></li><li><a href="/tags/%E6%9C%BA%E5%99%A8%E5%AD%A6%E4%B9%A0%E5%9F%BA%E7%A1%80/"># 机器学习基础</a></li>
+        </ul>
+      
+      
+        <nav class="article-neighbors" aria-label="相邻文章">
+          <a href="/2026/03/06/RLAIF%E5%8F%8A%E7%9B%B8%E5%85%B3%E6%8A%80%E6%9C%AF%E8%B0%83%E7%A0%94/"><span>← 较新文章</span>RLAIF及相关技术调研</a>
+          <a href="/2025/11/04/distributed-training-parallelism-and-zero/"><span>较早文章 →</span>分布式训练笔记：数据并行、模型并行与 ZeRO</a>
+        </nav>
+      
+    </div>
+  </div>
+</article>
+
+<script defer src="/js/article-toc.js"></script>
+</main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
+        <div class="site-visits">
+          <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
+          <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
+        </div>
+      </div>
+      <div class="profile-links">
+  <a target="_blank" rel="noopener" href="https://github.com/William-Seven">GitHub <span aria-hidden="true">↗</span></a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/in/chenyang-zhang-836259428/">LinkedIn <span aria-hidden="true">↗</span></a>
+  <a href="mailto:zhang.william@u.nus.edu">邮箱 <span aria-hidden="true">↗</span></a>
+</div>
+
+    </div>
+  </footer>
+  <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <script defer src="/js/back-to-top.js"></script>
+  <script defer src="/js/vercount.js"></script>
+</body>
+</html>
