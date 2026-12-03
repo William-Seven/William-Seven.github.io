@@ -1,0 +1,303 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
+  <title>在线策略蒸馏（OPD）笔记：原理、KL 目标与训练流程 · William</title>
+  <link rel="canonical" href="https://william-seven.github.io/2026/08/10/on-policy-distillation-notes/">
+  
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
+  <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
+  <meta name="description" content="介绍在线策略蒸馏如何在学生模型自身生成的轨迹上提供逐 token 反馈，对比 OPD 与 GRPO、Forward KL 与 Reverse KL，并梳理训练步骤和准备事项。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="在线策略蒸馏（OPD）笔记：原理、KL 目标与训练流程">
+<meta property="og:url" content="https://william-seven.github.io/2026/08/10/on-policy-distillation-notes/">
+<meta property="og:site_name" content="William">
+<meta property="og:description" content="介绍在线策略蒸馏如何在学生模型自身生成的轨迹上提供逐 token 反馈，对比 OPD 与 GRPO、Forward KL 与 Reverse KL，并梳理训练步骤和准备事项。">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://william-seven.github.io/2026/08/10/on-policy-distillation-notes/forward-vs-reverse-kl.png">
+<meta property="article:published_time" content="2026-08-09T16:00:00.000Z">
+<meta property="article:author" content="William">
+<meta property="article:tag" content="模型后训练">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://william-seven.github.io/2026/08/10/on-policy-distillation-notes/forward-vs-reverse-kl.png">
+  <link rel="stylesheet" href="/css/site.css?v=0cf9ed6fa6d6">
+  
+<link rel="stylesheet" href="/css/katex/katex.min.css">
+
+<meta name="generator" content="Hexo 7.0.0"></head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
+      <nav class="site-nav" aria-label="主导航">
+        
+          <a href="/">首页</a>
+        
+          <a href="/blog/" aria-current="true">博客</a>
+        
+          <a href="/about/">关于</a>
+        
+        
+      </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<article class="wrap article-page">
+  <header class="article-heading">
+    <a class="back-link" href="/blog/">← 所有文章</a>
+    <h1>在线策略蒸馏（OPD）笔记：原理、KL 目标与训练流程</h1>
+    <div class="article-meta">
+      <time class="post-date" datetime="2026-08-09T16:00:00.000Z">2026.08.10</time>
+      
+      
+        <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
+      
+      <span class="visit-counter" data-visit-count="page_pv" hidden>浏览 <span></span> 次</span>
+    </div>
+    <p class="article-description">介绍在线策略蒸馏如何在学生模型自身生成的轨迹上提供逐 token 反馈，对比 OPD 与 GRPO、Forward KL 与 Reverse KL，并梳理训练步骤和准备事项。</p>
+  </header>
+  <div class="article-grid with-toc">
+    
+      <aside class="article-toc">
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
+          <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-OPD-%E6%98%AF%E4%BB%80%E4%B9%88"><span class="toc-text">1. OPD 是什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-OPD-%E6%83%B3%E8%A7%A3%E5%86%B3%E4%BB%80%E4%B9%88%E9%97%AE%E9%A2%98"><span class="toc-text">2. OPD 想解决什么问题</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E7%A6%BB%E7%BA%BF%E8%92%B8%E9%A6%8F-SFT-%E7%9A%84%E5%88%86%E5%B8%83%E5%A4%B1%E9%85%8D"><span class="toc-text">2.1 离线蒸馏 &#x2F; SFT 的分布失配</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-RL-GRPO-%E7%9A%84%E5%8F%8D%E9%A6%88%E7%A8%80%E7%96%8F"><span class="toc-text">2.2 RL &#x2F; GRPO 的反馈稀疏</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-OPD-%E7%9A%84%E6%A0%B8%E5%BF%83%E6%8A%98%E4%B8%AD"><span class="toc-text">2.3 OPD 的核心折中</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-OPD-%E7%9A%84%E6%A0%B8%E5%BF%83%E6%80%9D%E6%83%B3"><span class="toc-text">3. OPD 的核心思想</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E8%AE%AD%E7%BB%83%E5%AF%B9%E8%B1%A1%E4%B8%8D%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%AD%94%E6%A1%88%EF%BC%8C%E8%80%8C%E6%98%AF%E5%AD%A6%E7%94%9F%E5%BD%93%E5%89%8D%E8%BD%A8%E8%BF%B9"><span class="toc-text">3.1 训练对象不是固定答案，而是学生当前轨迹</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-%E9%80%90-token-%E5%8F%8D%E9%A6%88%E6%AF%94%E6%95%B4%E6%AE%B5%E6%89%93%E5%88%86%E6%9B%B4%E7%BB%86"><span class="toc-text">3.2 逐 token 反馈比整段打分更细</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E5%AE%83%E6%9B%B4%E5%83%8F%E2%80%9C%E5%9C%A8%E7%BA%BF%E6%A8%A1%E4%BB%BF%E5%AD%A6%E4%B9%A0%E2%80%9D"><span class="toc-text">3.3 它更像“在线模仿学习”</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-OPD-%E4%B8%8E-GRPO-%E7%9A%84%E5%AF%B9%E6%AF%94"><span class="toc-text">4. OPD 与 GRPO 的对比</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-OPD%E5%92%8CGRPO%E6%88%90%E6%9C%AC%E6%AF%94%E8%BE%83"><span class="toc-text">4.1 OPD和GRPO成本比较</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#5-OPD-%E4%B8%AD%E5%B8%B8%E8%A7%81%E7%9A%84%E8%AE%AD%E7%BB%83%E7%9B%AE%E6%A0%87%EF%BC%9AForward-KL-%E4%B8%8E-Reverse-KL"><span class="toc-text">5. OPD 中常见的训练目标：Forward KL 与 Reverse KL</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#5-1-Forward-KL"><span class="toc-text">5.1 Forward KL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-2-Reverse-KL"><span class="toc-text">5.2 Reverse KL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#5-3-%E4%B8%BA%E4%BB%80%E4%B9%88-OPD-%E5%B8%B8%E7%94%A8-Reverse-KL"><span class="toc-text">5.3 为什么 OPD 常用 Reverse KL</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#6-OPD-%E5%85%B7%E4%BD%93%E6%80%8E%E4%B9%88%E8%AE%AD%E7%BB%83"><span class="toc-text">6. OPD 具体怎么训练</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-1%EF%BC%9A%E5%87%86%E5%A4%87-prompt"><span class="toc-text">Step 1：准备 prompt</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-2%EF%BC%9A%E5%AD%A6%E7%94%9F%E6%A8%A1%E5%9E%8B%E6%8C%89%E5%BD%93%E5%89%8D%E7%AD%96%E7%95%A5%E9%87%87%E6%A0%B7"><span class="toc-text">Step 2：学生模型按当前策略采样</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-3%EF%BC%9A%E6%95%99%E5%B8%88%E6%A8%A1%E5%9E%8B%E5%AF%B9%E5%AD%A6%E7%94%9F%E8%BD%A8%E8%BF%B9%E6%89%93%E5%88%86"><span class="toc-text">Step 3：教师模型对学生轨迹打分</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-4%EF%BC%9A%E8%AE%A1%E7%AE%97%E8%92%B8%E9%A6%8F%E4%BF%A1%E5%8F%B7"><span class="toc-text">Step 4：计算蒸馏信号</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-5%EF%BC%9A%E6%9B%B4%E6%96%B0%E5%AD%A6%E7%94%9F%E5%8F%82%E6%95%B0"><span class="toc-text">Step 5：更新学生参数</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Step-6%EF%BC%9A%E9%87%8D%E5%A4%8D%E8%BF%AD%E4%BB%A3"><span class="toc-text">Step 6：重复迭代</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#8-%E5%81%9A-OPD-%E8%AE%AD%E7%BB%83%E5%89%8D%EF%BC%8C%E9%9C%80%E8%A6%81%E5%87%86%E5%A4%87%E5%93%AA%E4%BA%9B%E4%B8%9C%E8%A5%BF"><span class="toc-text">8. 做 OPD 训练前，需要准备哪些东西</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#8-1-%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E6%A8%A1%E5%9E%8B"><span class="toc-text">8.1 一个学生模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-2-%E4%B8%80%E4%B8%AA%E8%B6%B3%E5%A4%9F%E5%8F%AF%E9%9D%A0%E7%9A%84%E6%95%99%E5%B8%88%E6%A8%A1%E5%9E%8B"><span class="toc-text">8.2 一个足够可靠的教师模型</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-3-%E8%AE%AD%E7%BB%83%E6%95%B0%E6%8D%AE-prompt-%E9%9B%86%E5%90%88"><span class="toc-text">8.3 训练数据 &#x2F; prompt 集合</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-4-%E5%AD%A6%E7%94%9F%E9%87%87%E6%A0%B7%E8%83%BD%E5%8A%9B"><span class="toc-text">8.4 学生采样能力</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-5-%E6%95%99%E5%B8%88%E6%89%93%E5%88%86%E6%8E%A5%E5%8F%A3"><span class="toc-text">8.5 教师打分接口</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-6-%E6%8D%9F%E5%A4%B1%E5%87%BD%E6%95%B0%E4%B8%8E%E4%BC%98%E5%8C%96%E9%85%8D%E7%BD%AE"><span class="toc-text">8.6 损失函数与优化配置</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#8-7-%E8%AF%84%E4%BC%B0%E7%B3%BB%E7%BB%9F"><span class="toc-text">8.7 评估系统</span></a></li></ol></li></ol></nav>
+        </details>
+      </aside>
+    
+    <div class="reading">
+      <div class="prose"><h2 id="1-OPD-是什么"><a href="#1-OPD-是什么" class="headerlink" title="1. OPD 是什么"></a>1. OPD 是什么</h2><p>OPD（On-Policy Distillation，在线策略蒸馏）是一种面向大语言模型后训练的方法。</p>
+<div class="note-highlight" data-tone="amber">
+
+<p>核心做法：不是只在固定答案上训练学生模型，而是先让学生模型按自己当前策略生成回答，再让教师模型在这些真实轨迹上给出<strong>逐 token 的概率反馈</strong>，用密集监督来更新学生。</p>
+</div>
+
+<h2 id="2-OPD-想解决什么问题"><a href="#2-OPD-想解决什么问题" class="headerlink" title="2. OPD 想解决什么问题"></a>2. OPD 想解决什么问题</h2><p>OPD 同时瞄准两个经典问题：</p>
+<h3 id="2-1-离线蒸馏-SFT-的分布失配"><a href="#2-1-离线蒸馏-SFT-的分布失配" class="headerlink" title="2.1 离线蒸馏 &#x2F; SFT 的分布失配"></a>2.1 离线蒸馏 &#x2F; SFT 的分布失配</h3><p>离线蒸馏训练时，学生看到的是教师或标注数据给出的正确前缀；但推理时，学生面对的是自己生成出来的前缀。一旦前面某个 token 偏了，后续就会进入训练中没覆盖过的状态，导致错误累积。这就是 exposure bias &#x2F; compounding error。</p>
+<h3 id="2-2-RL-GRPO-的反馈稀疏"><a href="#2-2-RL-GRPO-的反馈稀疏" class="headerlink" title="2.2 RL &#x2F; GRPO 的反馈稀疏"></a>2.2 RL &#x2F; GRPO 的反馈稀疏</h3><p>GRPO 等强化学习方法通常对整段回答给出一个序列级信号，或者通过组间相对比较给出粗粒度反馈。这样虽然训练分布是 on-policy 的，但 credit assignment 很难：模型知道整段回答大概好不好，却很难知道究竟是哪一步开始偏了。</p>
+<h3 id="2-3-OPD-的核心折中"><a href="#2-3-OPD-的核心折中" class="headerlink" title="2.3 OPD 的核心折中"></a>2.3 OPD 的核心折中</h3><p>OPD 同时保留了两边的优势：</p>
+<ul>
+<li>像 RL 一样，在学生当前策略分布上训练（on-policy）</li>
+<li>像蒸馏一样，用教师提供逐 token 的密集监督（dense signal）</li>
+</ul>
+<p><strong>用 on-policy 的相关性 + distillation 的稠密反馈，减少分布失配和稀疏奖励问题。</strong></p>
+<h2 id="3-OPD-的核心思想"><a href="#3-OPD-的核心思想" class="headerlink" title="3. OPD 的核心思想"></a>3. OPD 的核心思想</h2><h3 id="3-1-训练对象不是固定答案，而是学生当前轨迹"><a href="#3-1-训练对象不是固定答案，而是学生当前轨迹" class="headerlink" title="3.1 训练对象不是固定答案，而是学生当前轨迹"></a>3.1 训练对象不是固定答案，而是学生当前轨迹</h3><p>教师的职责不是重写这段回答，而是对学生这条回答在每个位置上的 token 给出概率判断：</p>
+<ul>
+<li>哪个 token 是教师认可的</li>
+<li>哪个 token 是教师觉得明显偏掉的</li>
+<li>哪个分叉点最不合理</li>
+</ul>
+<h3 id="3-2-逐-token-反馈比整段打分更细"><a href="#3-2-逐-token-反馈比整段打分更细" class="headerlink" title="3.2 逐 token 反馈比整段打分更细"></a>3.2 逐 token 反馈比整段打分更细</h3><p>如果学生在第 30 个 token 上开始走偏，GRPO 往往只能在整段结束后告诉它“这一条样本分数不高”；而 OPD 可以直接在第 30 个 token 附近给出明显负反馈。</p>
+<p>这让 OPD 在数学推理、代码生成、多步决策等场景里特别有吸引力，因为这些场景的错误往往是<strong>链式累积</strong>的。</p>
+<h3 id="3-3-它更像“在线模仿学习”"><a href="#3-3-它更像“在线模仿学习”" class="headerlink" title="3.3 它更像“在线模仿学习”"></a>3.3 它更像“在线模仿学习”</h3><p>从思想来源上看，OPD 很像模仿学习里的 DAgger：</p>
+<ul>
+<li>不是只在专家状态上学</li>
+<li>而是在学习者自己会到达的状态上，让专家给指导</li>
+</ul>
+<p>放到 LLM 场景里：</p>
+<ul>
+<li>状态 &#x3D; 当前前缀 &#x2F; 上下文</li>
+<li>动作 &#x3D; 下一个 token</li>
+<li>专家反馈 &#x3D; 教师模型给出的 next-token distribution</li>
+</ul>
+<h2 id="4-OPD-与-GRPO-的对比"><a href="#4-OPD-与-GRPO-的对比" class="headerlink" title="4. OPD 与 GRPO 的对比"></a>4. OPD 与 GRPO 的对比</h2><div class="note-table" tabindex="0" role="region" aria-label="OPD 与 GRPO 对照表">
+
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>OPD</th>
+<th>GRPO</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>训练分布</td>
+<td>学生当前策略采样，on-policy</td>
+<td>学生当前策略采样，on-policy</td>
+</tr>
+<tr>
+<td>核心反馈</td>
+<td><strong>教师逐 token 概率 &#x2F; KL</strong></td>
+<td><strong>序列级 reward &#x2F; 相对排序信号</strong></td>
+</tr>
+<tr>
+<td>反馈密度</td>
+<td>高，每个 token 都有信息</td>
+<td>低，主要是整段级别</td>
+</tr>
+<tr>
+<td>credit assignment</td>
+<td>强，容易定位哪一步开始偏</td>
+<td>弱，难知道具体错在哪里</td>
+</tr>
+<tr>
+<td>对教师依赖</td>
+<td>强，需要一个足够可靠的教师</td>
+<td>不一定需要教师，通常需要 reward &#x2F; verifier &#x2F; judge</td>
+</tr>
+<tr>
+<td>单步计算成本</td>
+<td>往往更高，需要额外教师前向</td>
+<td>可能更低，但常需更多 rollout</td>
+</tr>
+<tr>
+<td>样本效率</td>
+<td>通常更高</td>
+<td>通常更低，梯度方差更大</td>
+</tr>
+<tr>
+<td>适合场景</td>
+<td>强教师迁移、小模型后训练、推理蒸馏、个性化</td>
+<td>直接优化任务 reward、探索新策略、超越教师</td>
+</tr>
+</tbody></table>
+</div>
+
+<h3 id="4-1-OPD和GRPO成本比较"><a href="#4-1-OPD和GRPO成本比较" class="headerlink" title="4.1 OPD和GRPO成本比较"></a>4.1 OPD和GRPO成本比较</h3><p>OPD 的单条样本通常需要额外调用教师模型，对学生生成的整条序列做一次 teacher forcing 前向，所以单步计算不一定便宜。</p>
+<p>但 OPD 每条样本的信息密度更高：</p>
+<ul>
+<li>教师在每个 token 上都给反馈</li>
+<li>梯度方差通常更低</li>
+<li>模型更容易知道具体哪一步出了问题</li>
+</ul>
+<p>所以在很多任务里，<strong>达到相同性能所需的总样本数和总训练轮次会更少</strong>，总体训练成本反而可能比 GRPO 更低。</p>
+<h2 id="5-OPD-中常见的训练目标：Forward-KL-与-Reverse-KL"><a href="#5-OPD-中常见的训练目标：Forward-KL-与-Reverse-KL" class="headerlink" title="5. OPD 中常见的训练目标：Forward KL 与 Reverse KL"></a>5. OPD 中常见的训练目标：Forward KL 与 Reverse KL</h2><p><img src="/2026/08/10/on-policy-distillation-notes/forward-vs-reverse-kl.png" alt="Forward KL 与 Reverse KL 对照图，蓝色 P 表示教师分布，绿色 Q 表示学生分布" loading="lazy"></p>
+<p>设教师分布为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>T</mi></msub></mrow><annotation encoding="application/x-tex">p_T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，学生分布为 <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>S</mi></msub></mrow><annotation encoding="application/x-tex">p_S</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。</p>
+<h3 id="5-1-Forward-KL"><a href="#5-1-Forward-KL" class="headerlink" title="5.1 Forward KL"></a>5.1 Forward KL</h3><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="normal">KL</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mi>p</mi><mi>T</mi></msub><mo>∥</mo><msub><mi>p</mi><mi>S</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\operatorname{KL}(p_T \parallel p_S)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">KL</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<p>直觉上表示：<strong>用学生模型去拟合教师模型的分布</strong>。</p>
+<p>它更关心：</p>
+<ul>
+<li>教师高概率的区域，学生有没有学到</li>
+<li>学生有没有漏掉教师认可的多个模式</li>
+</ul>
+<p>所以常被称为 <strong>mode-covering</strong>。</p>
+<h3 id="5-2-Reverse-KL"><a href="#5-2-Reverse-KL" class="headerlink" title="5.2 Reverse KL"></a>5.2 Reverse KL</h3><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="normal">KL</mi><mo>⁡</mo><mo stretchy="false">(</mo><msub><mi>p</mi><mi>S</mi></msub><mo>∥</mo><msub><mi>p</mi><mi>T</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\operatorname{KL}(p_S \parallel p_T)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">KL</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">S</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span>
+<p>直觉上表示：<strong>学生模型只要没有输出教师模型不认可的“token”，就不会得到“惩罚”</strong>。</p>
+<p>它更关心：</p>
+<ul>
+<li>学生把概率放在哪里</li>
+<li>如果学生把大量概率压在教师低概率区域，会受到强惩罚</li>
+</ul>
+<p>所以常被称为 <strong>mode-seeking</strong>。</p>
+<h3 id="5-3-为什么-OPD-常用-Reverse-KL"><a href="#5-3-为什么-OPD-常用-Reverse-KL" class="headerlink" title="5.3 为什么 OPD 常用 Reverse KL"></a>5.3 为什么 OPD 常用 Reverse KL</h3><p>因为 OPD 的样本本来就是学生当前策略采出来的，所以 Reverse KL 很自然：</p>
+<ul>
+<li>训练关注的是学生当前真实会做什么</li>
+<li>然后惩罚这些行为中与教师不一致的部分</li>
+</ul>
+<h2 id="6-OPD-具体怎么训练"><a href="#6-OPD-具体怎么训练" class="headerlink" title="6. OPD 具体怎么训练"></a>6. OPD 具体怎么训练</h2><p>一个典型的 OPD 训练循环如下：</p>
+<h3 id="Step-1：准备-prompt"><a href="#Step-1：准备-prompt" class="headerlink" title="Step 1：准备 prompt"></a>Step 1：准备 prompt</h3><p>从训练数据集中取出输入 prompt，例如数学题、用户指令、代码问题等。</p>
+<h3 id="Step-2：学生模型按当前策略采样"><a href="#Step-2：学生模型按当前策略采样" class="headerlink" title="Step 2：学生模型按当前策略采样"></a>Step 2：学生模型按当前策略采样</h3><p>学生模型生成一条完整回答，并记录自己<strong>每个位置的 logprob</strong>。</p>
+<h3 id="Step-3：教师模型对学生轨迹打分"><a href="#Step-3：教师模型对学生轨迹打分" class="headerlink" title="Step 3：教师模型对学生轨迹打分"></a>Step 3：教师模型对学生轨迹打分</h3><p>把“prompt + 学生回答”整条喂给教师模型，<strong>做一次 teacher forcing 前向，得到教师在每个位置上的 logits &#x2F; logprobs</strong>。</p>
+<p>注意：教师通常不是重写整条答案，而是在学生真实前缀上评估“这个 token 合不合理”。</p>
+<h3 id="Step-4：计算蒸馏信号"><a href="#Step-4：计算蒸馏信号" class="headerlink" title="Step 4：计算蒸馏信号"></a>Step 4：计算蒸馏信号</h3><p>常见方式包括：</p>
+<ul>
+<li>token-level KL</li>
+<li>teacher &#x2F; student logprob 差值</li>
+<li>把 per-token KL 当作惩罚或 advantage 调整项</li>
+</ul>
+<h3 id="Step-5：更新学生参数"><a href="#Step-5：更新学生参数" class="headerlink" title="Step 5：更新学生参数"></a>Step 5：更新学生参数</h3><p>根据上面的信号，对学生模型做梯度更新。</p>
+<h3 id="Step-6：重复迭代"><a href="#Step-6：重复迭代" class="headerlink" title="Step 6：重复迭代"></a>Step 6：重复迭代</h3><p>学生参数更新后，会采样出新的轨迹；这些新轨迹又成为下一轮训练的 on-policy 数据。</p>
+<h2 id="8-做-OPD-训练前，需要准备哪些东西"><a href="#8-做-OPD-训练前，需要准备哪些东西" class="headerlink" title="8. 做 OPD 训练前，需要准备哪些东西"></a>8. 做 OPD 训练前，需要准备哪些东西</h2><p>如果要真正开展 OPD 训练，一般至少要准备下面几类东西。</p>
+<h3 id="8-1-一个学生模型"><a href="#8-1-一个学生模型" class="headerlink" title="8.1 一个学生模型"></a>8.1 一个学生模型</h3><p>这是最终要训练和部署的模型，通常是：</p>
+<ul>
+<li>较小模型</li>
+<li>某个基础模型的 SFT 版本</li>
+<li>已做过 mid-training &#x2F; domain tuning 的模型</li>
+</ul>
+<p>通常不建议让一个非常差的学生直接从零开始做 OPD。更合理的做法是先用 SFT 或离线蒸馏打底，让学生先进入教师分布支撑附近。</p>
+<h3 id="8-2-一个足够可靠的教师模型"><a href="#8-2-一个足够可靠的教师模型" class="headerlink" title="8.2 一个足够可靠的教师模型"></a>8.2 一个足够可靠的教师模型</h3><p>教师不必绝对完美，但要满足三个条件：</p>
+<ol>
+<li><strong>够强</strong>：在目标任务上显著优于学生</li>
+<li><strong>够稳</strong>：分布稳定、少胡说</li>
+<li><strong>够相关</strong>：真的擅长你要训练的任务</li>
+</ol>
+<p>如果教师本身就经常犯错、风格混乱或不懂目标领域，OPD 的效果会大打折扣。</p>
+<h3 id="8-3-训练数据-prompt-集合"><a href="#8-3-训练数据-prompt-集合" class="headerlink" title="8.3 训练数据 &#x2F; prompt 集合"></a>8.3 训练数据 &#x2F; prompt 集合</h3><p>OPD 仍然需要训练集，但这里的数据更多是：</p>
+<ul>
+<li>prompt &#x2F; 问题集合</li>
+<li>任务输入集合</li>
+<li>交互式训练样本</li>
+</ul>
+<p>重点不是必须有一套完美标准答案，而是要有<strong>足够覆盖目标分布的输入样本</strong>，让学生能在这些 prompt 上生成轨迹，供教师评估。</p>
+<h3 id="8-4-学生采样能力"><a href="#8-4-学生采样能力" class="headerlink" title="8.4 学生采样能力"></a>8.4 学生采样能力</h3><p>需要配置学生如何 rollout：</p>
+<ul>
+<li>温度</li>
+<li>top-p &#x2F; top-k</li>
+<li>最大长度</li>
+<li>是否多样采样</li>
+</ul>
+<p>因为学生采样决定了“训练中会遇到哪些状态”。如果采样过于保守，可能见不到关键错误；如果采样过于发散，可能进入教师很难稳定纠偏的区域。</p>
+<h3 id="8-5-教师打分接口"><a href="#8-5-教师打分接口" class="headerlink" title="8.5 教师打分接口"></a>8.5 教师打分接口</h3><p>训练系统需要能高效获取教师在学生序列上的：</p>
+<ul>
+<li>logits &#x2F; logprobs</li>
+<li>top-k token 概率</li>
+<li>或至少学生选中 token 的 logprob</li>
+</ul>
+<p>这通常意味着你需要一套<strong>支持 teacher forcing 打分的推理接口</strong>，而不是只会自由生成答案的 API。</p>
+<h3 id="8-6-损失函数与优化配置"><a href="#8-6-损失函数与优化配置" class="headerlink" title="8.6 损失函数与优化配置"></a>8.6 损失函数与优化配置</h3><p>需要决定：</p>
+<ul>
+<li>用 Forward KL、Reverse KL，还是 JSD</li>
+<li>per-token KL 怎么聚合</li>
+<li>是否和 RL reward 混合</li>
+<li>KL 系数设多少</li>
+<li>学习率、batch size、采样数、训练轮次等</li>
+</ul>
+<h3 id="8-7-评估系统"><a href="#8-7-评估系统" class="headerlink" title="8.7 评估系统"></a>8.7 评估系统</h3><p>一定要有单独的验证集和评估方案，至少要检查：</p>
+<ul>
+<li>任务准确率 &#x2F; pass rate</li>
+<li>推理稳定性</li>
+<li>长回答是否更稳</li>
+<li>是否出现模式塌缩</li>
+<li>是否继承了教师的坏习惯</li>
+</ul>
+</div>
+      
+        <ul class="article-tags" aria-label="文章标签">
+          <li><a href="/tags/%E6%A8%A1%E5%9E%8B%E5%90%8E%E8%AE%AD%E7%BB%83/"># 模型后训练</a></li>
+        </ul>
+      
+      
+        <nav class="article-neighbors" aria-label="相邻文章">
+          <a href="/2026/09/13/maximum-likelihood-and-kl-divergence/"><span>← 较新文章</span>从最大似然到 KL 散度：MSE、交叉熵与分布拟合</a>
+          <a href="/2026/03/22/deepseek-r1-paper-notes/"><span>较早文章 →</span>Deepseek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</a>
+        </nav>
+      
+    </div>
+  </div>
+</article>
+
+<script defer src="/js/article-toc.js"></script>
+</main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
+        <div class="site-visits">
+          <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
+          <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
+        </div>
+      </div>
+      <div class="profile-links">
+  <a target="_blank" rel="noopener" href="https://github.com/William-Seven">GitHub <span aria-hidden="true">↗</span></a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/in/chenyang-zhang-836259428/">LinkedIn <span aria-hidden="true">↗</span></a>
+  <a href="mailto:zhang.william@u.nus.edu">邮箱 <span aria-hidden="true">↗</span></a>
+</div>
+
+    </div>
+  </footer>
+  <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <script defer src="/js/back-to-top.js"></script>
+  <script defer src="/js/vercount.js"></script>
+</body>
+</html>
