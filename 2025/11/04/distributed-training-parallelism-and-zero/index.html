@@ -1,0 +1,145 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
+  <title>分布式训练笔记：数据并行、模型并行与 ZeRO · William</title>
+  <link rel="canonical" href="https://william-seven.github.io/2025/11/04/distributed-training-parallelism-and-zero/">
+  
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
+  <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
+  <meta name="description" content="梳理数据并行、流水线并行和张量并行，记录 ZeRO 如何分阶段切分优化器状态、梯度和参数，以及显存与通信之间的取舍。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="分布式训练笔记：数据并行、模型并行与 ZeRO">
+<meta property="og:url" content="https://william-seven.github.io/2025/11/04/distributed-training-parallelism-and-zero/">
+<meta property="og:site_name" content="William">
+<meta property="og:description" content="梳理数据并行、流水线并行和张量并行，记录 ZeRO 如何分阶段切分优化器状态、梯度和参数，以及显存与通信之间的取舍。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2025-11-03T16:00:00.000Z">
+<meta property="article:author" content="William">
+<meta property="article:tag" content="模型工具">
+<meta property="article:tag" content="分布式训练">
+<meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/css/site.css?v=96ed6d5bf0dd">
+  
+<link rel="stylesheet" href="/css/katex/katex.min.css">
+
+<meta name="generator" content="Hexo 7.0.0"></head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
+      <nav class="site-nav" aria-label="主导航">
+        
+          <a href="/">首页</a>
+        
+          <a href="/blog/" aria-current="true">博客</a>
+        
+          <a href="/about/">关于</a>
+        
+        
+      </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<article class="wrap article-page">
+  <header class="article-heading">
+    <a class="back-link" href="/blog/">← 所有文章</a>
+    <h1>分布式训练笔记：数据并行、模型并行与 ZeRO</h1>
+    <div class="article-meta">
+      <time class="post-date" datetime="2025-11-03T16:00:00.000Z">2025.11.04</time>
+      
+      
+        <a href="/categories/%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0/">深度学习</a>
+      
+      <span class="visit-counter" data-visit-count="page_pv" hidden>浏览 <span></span> 次</span>
+    </div>
+    <p class="article-description">梳理数据并行、流水线并行和张量并行，记录 ZeRO 如何分阶段切分优化器状态、梯度和参数，以及显存与通信之间的取舍。</p>
+  </header>
+  <div class="article-grid with-toc">
+    
+      <aside class="article-toc">
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
+          <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#1-%E6%95%B0%E6%8D%AE%E5%B9%B6%E8%A1%8C"><span class="toc-text">1. 数据并行</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#2-%E5%8F%82%E6%95%B0%E5%88%86%E5%89%B2"><span class="toc-text">2. 参数分割</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#3-ZeRO"><span class="toc-text">3. ZeRO</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#4-%E4%BC%98%E7%BC%BA%E7%82%B9"><span class="toc-text">4. 优缺点</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-%E4%BC%98%E7%82%B9"><span class="toc-text">4.1. 优点</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-%E7%BC%BA%E7%82%B9"><span class="toc-text">4.2. 缺点</span></a></li></ol></li></ol></nav>
+        </details>
+      </aside>
+    
+    <div class="reading">
+      <div class="prose"><p><strong>数据并行</strong>：模型的计算过程没有分割，训练数据是分割并行处理的。</p>
+<p><strong>模型并行：</strong>&#x6A21;型的计算过程被分割。</p>
+<p>流水线并行：模型按照层（Layer）切分。</p>
+<p>张量并行：把参数张量切分，并且将矩阵乘法分解后多 GPU 并行计算。</p>
+<h2 id="1-数据并行"><a href="#1-数据并行" class="headerlink" title="1. 数据并行"></a>1. 数据并行</h2><p>多张卡同时参与训练，每张卡都独立加载整个模型，并且独立进行前后向过程。通过把训练数据的一个大的 <code>batch</code> 分成多个小 <code>batch</code>，每张卡独立处理一个小 <code>batch</code>，最后再把各个卡上的梯度汇总整合起来，在一个主卡（主进程）中计算新的参数值，然后再把新参数同步到各个卡中，这样实现数据的并行训练，所以称之为数据并行（<code>Data Parallel,DP</code>）。</p>
+<h2 id="2-参数分割"><a href="#2-参数分割" class="headerlink" title="2. 参数分割"></a>2. 参数分割</h2><p>先不把全部数据加载到 <code>GPU</code> 显存，暂时存放在别的地方，需要的时候再同步到 <code>GPU</code> 显存中，用完就扔掉。</p>
+<p>缺点：延迟大</p>
+<div class="note-highlight" data-tone="cyan">
+
+<ul>
+<li>按照模型的层（Layer）进行分割，保留每一层（Layer）为整体，不同层存储在不同的 <code>GPU</code> 中， 多个层（GPU）串行在一起，需要串行执行，这就是所谓的 <strong>流水线并行（<a target="_blank" rel="noopener" href="https://zhida.zhihu.com/search?content_id=261836194&content_type=Article&match_order=1&q=Pipeline+Parallel&zhida_source=entity"><code>Pipeline Parallel</code></a><code>,PP</code>）</strong>。时间效率很差，并且如果某一层的参数量就很大并超过了单卡的显存就尴尬。当然可以通过异步执行一定程度解决时间效率差的问题，有兴趣的读者可以研读相关资料。</li>
+<li>把参数张量切开，切开张量分开存储很容易，但切开之后，张量计算的时候怎么办？这里可以分两种策略。</li>
+</ul>
+<ol>
+<li>张量的计算过程也是可以切割，这样把一个大的张量，切分成多个小张量，每张 <code>GPU</code> 卡只保存一个小片段，每个小张量片段（GPU卡）独立进行相关计算，最后在需要的时候合并结果就行了。这种思路就称为 <strong>张量并行（<a target="_blank" rel="noopener" href="https://zhida.zhihu.com/search?content_id=261836194&content_type=Article&match_order=1&q=Tensor+Parallel&zhida_source=entity"><code>Tensor Parallel</code></a><code>,</code>TP）</strong>, <code>Megatron</code> 就是走的这个路线。</li>
+<li>同样是把参数张量分割，每张卡只保存一个片段。但是需要计算的时候，每张卡都从其他卡同步其它片段过来，恢复完整的参数张量，再继续数据计算。**<code>Deepspeed</code>选取的这个策略，这个策略实现起来更简单一些。**</li>
+</ol>
+</div>
+
+<h2 id="3-ZeRO"><a href="#3-ZeRO" class="headerlink" title="3. ZeRO"></a>3. ZeRO</h2><p><strong>ZeRO 第 1 阶段</strong>：优化器状态分割<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>o</mi><mi>s</mi></mrow></msub></mrow><annotation encoding="application/x-tex">P_{os}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">os</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>： 在每个gpu中保存全部的参数和梯度，但是只保存<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><msub><mi>N</mi><mi>d</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">\frac{1}{N_d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.296em;vertical-align:-0.4509em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.109em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4509em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>的优化器状态变量。通过将优化器状态进行分割，实现4倍的内存减少，同时保持与DP相同的通信量。</p>
+<p><strong>ZeRO 第 2 阶段</strong>：梯度分割<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>o</mi><mi>s</mi><mo>+</mo><mi>g</mi></mrow></msub></mrow><annotation encoding="application/x-tex">P_{os+g}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2583em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">os</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>：每个gpu中只保存<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><msub><mi>N</mi><mi>d</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">\frac{1}{N_d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.296em;vertical-align:-0.4509em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.109em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4509em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>的梯度，实现8倍的内存减少，并保持与DP相同的通信量。</p>
+<p><strong>ZeRO 第 3 阶段</strong>：参数分割<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>P</mi><mrow><mi>o</mi><mi>s</mi><mo>+</mo><mi>g</mi><mo>+</mo><mi>p</mi></mrow></msub></mrow><annotation encoding="application/x-tex">P_{os+g+p}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2583em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">os</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">g</span><span class="mbin mtight">+</span><span class="mord mathnormal mtight">p</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span>： 每个gpu中只保存<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mn>1</mn><msub><mi>N</mi><mi>d</mi></msub></mfrac></mrow><annotation encoding="application/x-tex">\frac{1}{N_d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.296em;vertical-align:-0.4509em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.109em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4509em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span>的参数 ，实现64倍的内存减少，通信量会略微增加50%。作者通过用少量的计算的成本和通信成本换来了大幅的内存节省。</p>
+<h2 id="4-优缺点"><a href="#4-优缺点" class="headerlink" title="4. 优缺点"></a>4. 优缺点</h2><h3 id="4-1-优点"><a href="#4-1-优点" class="headerlink" title="4.1. 优点"></a>4.1. 优点</h3><p><strong>极大减少显存占用</strong>：每个 GPU 只保存 1&#x2F;N 参数，最高可节省 64× 内存</p>
+<p><strong>高效分布式训练</strong>：提供 DP、TP、PP 等并行组合</p>
+<p><strong>支持混合精度与优化器融合</strong></p>
+<h3 id="4-2-缺点"><a href="#4-2-缺点" class="headerlink" title="4.2. 缺点"></a>4.2. 缺点</h3><p><strong>通信依赖强</strong>：对 GPU&#x2F;NCCL 版本、网络带宽要求高</p>
+<p><strong>主要优化大规模训练</strong>：小模型或单卡场景下收益有限</p>
+</div>
+      
+        <ul class="article-tags" aria-label="文章标签">
+          <li><a href="/tags/%E6%A8%A1%E5%9E%8B%E5%B7%A5%E5%85%B7/"># 模型工具</a></li><li><a href="/tags/%E5%88%86%E5%B8%83%E5%BC%8F%E8%AE%AD%E7%BB%83/"># 分布式训练</a></li>
+        </ul>
+      
+      
+        <nav class="article-neighbors" aria-label="相邻文章">
+          <a href="/2026/03/06/RLAIF%E5%8F%8A%E7%9B%B8%E5%85%B3%E6%8A%80%E6%9C%AF%E8%B0%83%E7%A0%94/"><span>← 较新文章</span>RLAIF及相关技术调研</a>
+          <a href="/2025/08/01/VSCode-PowerShell-%E8%AE%BE%E7%BD%AE-UTF-8-%E7%BC%96%E7%A0%81%E4%B9%8B%E6%9C%80%E7%AE%80%E5%8D%95%E6%96%B9%E6%B3%95/"><span>较早文章 →</span>VSCode PowerShell 设置 UTF-8 编码之最简单方法</a>
+        </nav>
+      
+    </div>
+  </div>
+</article>
+
+<script defer src="/js/article-toc.js"></script>
+</main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
+        <div class="site-visits">
+          <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
+          <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
+        </div>
+      </div>
+      <div class="profile-links">
+  <a target="_blank" rel="noopener" href="https://github.com/William-Seven">GitHub <span aria-hidden="true">↗</span></a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/in/chenyang-zhang-836259428/">LinkedIn <span aria-hidden="true">↗</span></a>
+  <a href="mailto:zhang.william@u.nus.edu">邮箱 <span aria-hidden="true">↗</span></a>
+</div>
+
+    </div>
+  </footer>
+  <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <script defer src="/js/back-to-top.js"></script>
+  <script defer src="/js/vercount.js"></script>
+</body>
+</html>
