@@ -740,6 +740,44 @@ html:lang(en) .hero h1 {
 .note-table :is(th, td) { vertical-align: top; }
 .note-table tr > :first-child { white-space: nowrap; }
 .note-table tbody th { background: var(--surface); font-weight: 400; }
+.precision-table-hint { display: none; }
+.precision-table {
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.prose .precision-table table {
+  min-width: 42rem;
+  font-size: .92rem;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.prose .note-table.precision-table :is(th, td) {
+  padding: .55rem .65rem;
+  border: 0;
+}
+.precision-table th {
+  background: var(--tint);
+  color: var(--accent);
+  text-align: start;
+  white-space: nowrap;
+}
+.precision-table tbody tr {
+  --precision-row-background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.precision-table tbody tr:nth-child(even) { --precision-row-background: var(--reading-panel); }
+.precision-table td { background: var(--precision-row-background); }
+.precision-table tr > :is(:nth-child(n+2):nth-child(-n+4), :nth-child(6)) {
+  text-align: center;
+  white-space: nowrap;
+}
+.precision-table td:nth-child(5) { white-space: nowrap; }
+.precision-table tr > :first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  box-shadow: 1px 0 var(--line);
+}
 .article-tags {
   display: flex;
   flex-wrap: wrap;
@@ -815,6 +853,16 @@ html:lang(en) .hero h1 {
     box-shadow: 0 .4rem 2rem rgb(0 0 0 / .16);
   }
   .article-toc a { padding-block: .6rem; }
+}
+
+@media (max-width: 46rem) {
+  .prose .precision-table-hint {
+    display: block;
+    margin-block-end: .4rem;
+    color: var(--muted);
+    font-size: .875rem;
+  }
+  .precision-table { margin-block-start: .4rem; }
 }
 
 @media (max-width: 48rem) {
