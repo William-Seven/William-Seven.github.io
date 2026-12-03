@@ -1,0 +1,181 @@
+
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff" data-dark-color="#111821">
+  <script src="/js/color-theme.js"></script>
+  <title>Deepseek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning · William</title>
+  <link rel="canonical" href="https://william-seven.github.io/2026/03/22/deepseek-r1-paper-notes/">
+  
+  <link rel="alternate" type="application/atom+xml" href="/atom.xml" title="William">
+  <link rel="icon" type="image/jpeg" href="/img/xiaoxin.jpg">
+  <meta name="description" content="梳理 DeepSeek-R1-Zero 的纯强化学习实验、DeepSeek-R1 的冷启动与多阶段训练，以及面向小模型的蒸馏。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Deepseek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning">
+<meta property="og:url" content="https://william-seven.github.io/2026/03/22/deepseek-r1-paper-notes/">
+<meta property="og:site_name" content="William">
+<meta property="og:description" content="梳理 DeepSeek-R1-Zero 的纯强化学习实验、DeepSeek-R1 的冷启动与多阶段训练，以及面向小模型的蒸馏。">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-03-21T16:00:00.000Z">
+<meta property="article:author" content="William">
+<meta property="article:tag" content="模型后训练">
+<meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/css/site.css?v=0cf9ed6fa6d6">
+  
+<meta name="generator" content="Hexo 7.0.0"></head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/"><span aria-hidden="true"></span>William</a>
+      <nav class="site-nav" aria-label="主导航">
+        
+          <a href="/">首页</a>
+        
+          <a href="/blog/" aria-current="true">博客</a>
+        
+          <a href="/about/">关于</a>
+        
+        
+      </nav>
+      <button class="theme-toggle" type="button" data-theme-toggle data-light-label="日间模式" data-dark-label="夜间模式" hidden>
+        <span class="theme-icon" aria-hidden="true"></span>
+        <span data-theme-label></span>
+      </button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+<article class="wrap article-page">
+  <header class="article-heading">
+    <a class="back-link" href="/blog/">← 所有文章</a>
+    <h1>Deepseek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</h1>
+    <div class="article-meta">
+      <time class="post-date" datetime="2026-03-21T16:00:00.000Z">2026.03.22</time>
+      
+      
+        <a href="/categories/%E8%AE%BA%E6%96%87%E9%98%85%E8%AF%BB/">论文阅读</a>
+      
+      <span class="visit-counter" data-visit-count="page_pv" hidden>浏览 <span></span> 次</span>
+    </div>
+    <p class="article-description">梳理 DeepSeek-R1-Zero 的纯强化学习实验、DeepSeek-R1 的冷启动与多阶段训练，以及面向小模型的蒸馏。</p>
+  </header>
+  <div class="article-grid with-toc">
+    
+      <aside class="article-toc">
+        <details>
+          <summary>文章目录<span class="toc-chevron" aria-hidden="true"></span></summary>
+          <nav aria-label="文章目录"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#DeepSeek-R1-Zero"><span class="toc-text">DeepSeek-R1-Zero</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%95%B0%E6%8D%AE%E6%9E%84%E5%BB%BA"><span class="toc-text">数据构建</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#GRPO"><span class="toc-text">GRPO</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%90%AF%E5%8F%91%E4%B8%8E%E9%97%AE%E9%A2%98"><span class="toc-text">启发与问题</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DeepSeek-R1"><span class="toc-text">DeepSeek-R1</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-Cold-Start"><span class="toc-text">1. Cold Start</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-%E8%81%9A%E7%84%A6-Reasoning-%E8%83%BD%E5%8A%9B%E7%9A%84-RL"><span class="toc-text">2. 聚焦 Reasoning 能力的 RL</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-%E6%8B%92%E7%BB%9D%E9%87%87%E6%A0%B7-SFT"><span class="toc-text">3. 拒绝采样 + SFT</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-%E5%85%A8%E5%9C%BA%E6%99%AF-RL"><span class="toc-text">4. 全场景 RL</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#DeepSeek-R1-Distill"><span class="toc-text">DeepSeek-R1-Distill</span></a></li></ol></nav>
+        </details>
+      </aside>
+    
+    <div class="reading">
+      <div class="prose"><p><a target="_blank" rel="noopener" href="https://arxiv.org/abs/2501.12948">https://arxiv.org/abs/2501.12948</a></p>
+<p><a target="_blank" rel="noopener" href="https://yuanchaofa.com/post/deepseek-r1-paper-reading-notes.html">https://yuanchaofa.com/post/deepseek-r1-paper-reading-notes.html</a></p>
+<div class="note-highlight" data-tone="amber">
+
+<ul>
+<li>什么是Scaling Law？<br>在 openai-o1 出来之前，大家一般说的都是 Training Scaling Law。<br>指的是<strong>增加 training token, model size and compute budget</strong>，就能提升模型的性能。<br>在 o1 模型之后，大家纷纷开始研究 Test-time scaling law 或者 inference time scaling。<br>指的是<strong>增加模型的推理过程</strong>，就能提升模型的性能。</li>
+<li>什么是Reasoner 模型？<br>在模型输出答案之前进行长思考，CoT（chain-of-thought） 升级到 Long CoT。</li>
+</ul>
+</div>
+
+<h2 id="DeepSeek-R1-Zero"><a href="#DeepSeek-R1-Zero" class="headerlink" title="DeepSeek-R1-Zero"></a>DeepSeek-R1-Zero</h2><p>结论是只用 RL 就可以提升模型效果，非常具有启发性。</p>
+<p>一句话解释就是：在 Base Model （DeepSeek-V3）中直接采用强化学习（GRPO，Group Relative Policy Optimization）的方式做模型训练，其中 RL 部分的 Reward 采用的精确的奖励（Accuracy Reward）。</p>
+<h3 id="数据构建"><a href="#数据构建" class="headerlink" title="数据构建"></a>数据构建</h3><p>在构建数据的时候，要让模型去回答问题，回答问题的格式要符合以下格式：</p>
+<ul>
+<li>思考的步骤要包含在 <code>&lt;think&gt;思考过程&lt;/think&gt;</code>。</li>
+<li>最终的结果要包含在 <code>&lt;answer&gt;最终结果&lt;/answer&gt;</code>。</li>
+<li>并且需要让模型先思考，然后再问题。</li>
+</ul>
+<h3 id="GRPO"><a href="#GRPO" class="headerlink" title="GRPO"></a>GRPO</h3><p>采用了两种奖励：</p>
+<ul>
+<li>最终结果的<strong>精确奖励</strong>。模型最终输出的答案是否正确。</li>
+<li>中间格式的<strong>格式奖励</strong>。模型是否先输出 <code>&lt;think&gt;xxx&lt;/think&gt;</code>，然后输出<code>&lt;answer&gt;xxx&lt;/answer&gt;</code> 这样的格式。</li>
+</ul>
+<h3 id="启发与问题"><a href="#启发与问题" class="headerlink" title="启发与问题"></a>启发与问题</h3><ol>
+<li>证明了【仅仅是通过 RL，没有 SFT】就可以让模型的推理能力提升到一个不可思议的水平</li>
+<li>模型在 RL 的过程，具有明显的进化效用。随着 RL 的训练步数越来越多，效果越来越好。</li>
+<li>模型在 RL 的催化下自我进化的能力。具体是指：越训练，模型的思考越长，输出的 token 越多。模型会在中间的思考过程中出现【反思、纠正、重新评估、重新探索】等行为增强模型思考和解决问题的能力。</li>
+<li>模型会在训练的时候产生顿悟能力，指的是：模型会给一些重要的步骤一些标记（flag），给更多的思考和评估的token。</li>
+</ol>
+<ul>
+<li>可读性很差。可能会输出一些人类看不懂的东西。</li>
+<li>语言混合。一会中文、一会英文、一会阿拉伯文等。</li>
+</ul>
+<h2 id="DeepSeek-R1"><a href="#DeepSeek-R1" class="headerlink" title="DeepSeek-R1"></a>DeepSeek-R1</h2><p>Reasoner 模型很强很强。</p>
+<p>通过多阶段的训练，相对于只用 RL，可以进一步提升模型效果。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line">Stage 0: R1-Zero（纯RL，野生天才，但很乱）</span><br><span class="line">        ↓</span><br><span class="line">Stage 1: Cold Start（给它“语言规范+思维模板”）</span><br><span class="line">        ↓</span><br><span class="line">Stage 2: RL（强化推理能力 → 变成推理专家）</span><br><span class="line">        ↓</span><br><span class="line">Stage 3: 拒绝采样 + SFT（整理成“人类可读数据”）</span><br><span class="line">        ↓</span><br><span class="line">Stage 4: 全场景RL（对齐人类偏好 → 最终R1）</span><br></pre></td></tr></table></figure>
+
+<h3 id="1-Cold-Start"><a href="#1-Cold-Start" class="headerlink" title="1. Cold Start"></a>1. Cold Start</h3><p>用少量高质量“人类可读的思维链”，给RL一个好的起点</p>
+<p>数据来源：</p>
+<ul>
+<li>已有强模型生成高质量思维链</li>
+<li>R1-Zero输出 → 人工筛选 → 修改 → 变干净</li>
+</ul>
+<p>结果：<code>deepseek-v3-base</code> 作为 SFT 的训练起点，得到了一个 <code>DeepSeek-v3-base-with-coldstart-sft</code> 模型</p>
+<h3 id="2-聚焦-Reasoning-能力的-RL"><a href="#2-聚焦-Reasoning-能力的-RL" class="headerlink" title="2. 聚焦 Reasoning 能力的 RL"></a>2. 聚焦 Reasoning 能力的 RL</h3><p>用上一步得到的<code>DeepSeek-v3-base-with-coldstart-sft</code>作为训练起点，进行GRPO</p>
+<p>两种奖励：</p>
+<ul>
+<li>语言一致性奖励</li>
+<li>最终结果奖励</li>
+</ul>
+<p>得到：<code>deepseek-r1-zero-with-coldstart-focus-on-reasoning</code></p>
+<h3 id="3-拒绝采样-SFT"><a href="#3-拒绝采样-SFT" class="headerlink" title="3. 拒绝采样 + SFT"></a>3. 拒绝采样 + SFT</h3><ul>
+<li><strong>拒绝采样</strong>：一个问题 → 生成多个答案 → 选最好的一个<br>这里生成答案的模型是上一步得到的 RL 模型（对于推理数据这样做）</li>
+<li><strong>判断标准</strong>： reward model（DeepSeek-V3）+ 规则过滤</li>
+<li><strong>非推理数据</strong>：采用deepseek-v3 的部分SFT数据</li>
+</ul>
+<p>得到：一共得到了 800k 的 SFT数据，SFT 训练两个 epoch。</p>
+<h3 id="4-全场景-RL"><a href="#4-全场景-RL" class="headerlink" title="4. 全场景 RL"></a>4. 全场景 RL</h3><ul>
+<li>GRPO 设置<br>对于推理数据，用 rule-based reward（accuracy）<br>对于非推理数据，用 reward model 对齐多个方面</li>
+</ul>
+<h2 id="DeepSeek-R1-Distill"><a href="#DeepSeek-R1-Distill" class="headerlink" title="DeepSeek-R1-Distill"></a>DeepSeek-R1-Distill</h2><p>结论是：在小模型上，在【大模型上进行蒸馏】效果会好于【用 R1 的方式做训练】。有两种方式：</p>
+<ul>
+<li>方式1：直接用 deepseek-r1 蒸馏数据，让小模型学习（SFT）。</li>
+<li>方式2：小模型采用 <code>deepseek-r1</code> 同样的 pipeline 作训练，获得这样的能力。</li>
+</ul>
+<p>从最终的结果看，蒸馏的效果好于直接用小模型作RL训练。</p>
+</div>
+      
+        <ul class="article-tags" aria-label="文章标签">
+          <li><a href="/tags/%E6%A8%A1%E5%9E%8B%E5%90%8E%E8%AE%AD%E7%BB%83/"># 模型后训练</a></li>
+        </ul>
+      
+      
+        <nav class="article-neighbors" aria-label="相邻文章">
+          <a href="/2026/09/13/maximum-likelihood-and-kl-divergence/"><span>← 较新文章</span>从最大似然到 KL 散度：MSE、交叉熵与分布拟合</a>
+          <a href="/2026/03/07/Training-Free-GRPO/"><span>较早文章 →</span>Training-Free GRPO</a>
+        </nav>
+      
+    </div>
+  </div>
+</article>
+
+<script defer src="/js/article-toc.js"></script>
+</main>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <span class="wordmark"><span aria-hidden="true"></span>William</span>
+        <div class="site-visits">
+          <span class="visit-counter" data-visit-count="site_pv" hidden>本站浏览 <span></span> 次</span>
+          <span class="visit-counter" data-visit-count="site_uv" hidden>访客 <span></span> 人</span>
+        </div>
+      </div>
+      <div class="profile-links">
+  <a target="_blank" rel="noopener" href="https://github.com/William-Seven">GitHub <span aria-hidden="true">↗</span></a>
+  <a target="_blank" rel="noopener" href="https://www.linkedin.com/in/chenyang-zhang-836259428/">LinkedIn <span aria-hidden="true">↗</span></a>
+  <a href="mailto:zhang.william@u.nus.edu">邮箱 <span aria-hidden="true">↗</span></a>
+</div>
+
+    </div>
+  </footer>
+  <button class="back-to-top" type="button" aria-label="回到顶部" title="回到顶部" hidden>
+    <span aria-hidden="true">↑</span>
+  </button>
+  <script defer src="/js/back-to-top.js"></script>
+  <script defer src="/js/vercount.js"></script>
+</body>
+</html>

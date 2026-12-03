@@ -667,6 +667,11 @@ html:lang(en) .hero h1 {
   box-shadow: inset 0 0 0 1px var(--note-pink-border);
   text-align: center;
 }
+.note-highlight[data-tone="amber"] {
+  background: #fff2db;
+  border-color: color-mix(in srgb, var(--nus-orange) 40%, transparent);
+}
+:root[data-theme="dark"] .note-highlight[data-tone="amber"] { background: #352819; }
 .plain-note pre { tab-size: 4; }
 .plain-note .katex-display { margin-block: .4em; }
 .prose > :first-child, .plain-note > :first-child { margin-block-start: 0; }
