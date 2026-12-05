@@ -812,6 +812,22 @@ html:lang(en) .hero h1 {
 .article-neighbors a:hover { border-color: var(--accent-border); text-decoration: underline; }
 .article-neighbors span { display: block; color: var(--muted); font-size: .84rem; }
 
+.article-comments {
+  margin-top: 2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.article-comments > header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  margin-bottom: .8rem;
+}
+.article-comments h2 { font-size: 1.2rem; }
+.article-comments a { font-size: .875rem; }
+
 @media (width > 72rem) {
   .article-page:has(.article-toc) { --article-extra-width: 0rem; }
   .article-page:has(.article-toc) .article-heading {
