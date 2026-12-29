@@ -270,7 +270,7 @@ html:lang(en) .hero h1 {
   font-size: clamp(1rem, 1.6vw, 1.16rem);
   line-height: 1.95;
 }
-.hero-intro .keep-together { white-space: nowrap; }
+.hero-intro p + p { margin-top: .6em; }
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -521,13 +521,18 @@ html:lang(en) .hero h1 {
   border-top: 1px solid var(--line);
 }
 .about-links { margin-top: 1.5rem; border-top: 1px solid var(--line); padding-top: .4rem; }
-.about-details > ul {
+.about-details.prose > ul:not(:has(small)) {
+  padding-inline-start: 1.25em;
+  margin-block: 0 1em;
+}
+.about-details > ul > li::marker { color: var(--accent); }
+.about-details.prose > ul:has(small) {
   list-style: none;
   padding-inline-start: 1rem;
   border-inline-start: 2px solid var(--line);
 }
-.about-details > ul > li { position: relative; margin-block: 0 1.2rem; }
-.about-details > ul > li::before {
+.about-details > ul:has(small) > li { position: relative; margin-block: 0 1.2rem; }
+.about-details > ul:has(small) > li::before {
   content: "";
   position: absolute;
   inset: .7em auto auto calc(-1rem - 5px);
