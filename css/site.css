@@ -254,13 +254,13 @@ main { min-height: 65vh; }
 }
 .hero h1 {
   margin-left: -.05em;
-  font: bold clamp(2.125rem, 4.45vw, 4rem) / 1.06 var(--serif);
+  font: bold clamp(2rem, 4.1vw, 3.7rem) / 1.06 var(--serif);
   letter-spacing: -.045em;
   overflow-wrap: anywhere;
 }
 .hero h1 span { margin-left: .07em; color: var(--nus-orange); }
 html:lang(en) .hero h1 {
-  font-size: clamp(1.875rem, 3.9vw, 3.5rem);
+  font-size: clamp(1.75rem, 3.6vw, 3.25rem);
 }
 .hero-name { margin-top: .8rem; color: var(--accent); font-weight: 650; }
 .hero-intro {
@@ -502,7 +502,13 @@ html:lang(en) .hero h1 {
   gap: .9rem clamp(2rem, 5.5vw, 4.5rem);
   padding-block: clamp(2rem, 5vw, 4rem) clamp(1.75rem, 4vw, 3rem);
 }
-.about-lead .page-heading { grid-area: heading; align-self: end; padding: 0; }
+.about-lead .page-heading {
+  grid-area: heading;
+  align-self: end;
+  padding: 0;
+  position: relative;
+  bottom: clamp(.5rem, 1.25vw, 1rem);
+}
 .about-intro {
   grid-area: intro;
   align-self: start;
